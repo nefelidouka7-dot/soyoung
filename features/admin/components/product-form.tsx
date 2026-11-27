@@ -146,7 +146,9 @@ export function ProductForm({
 
   const hasTexts = Boolean(
     product?.shortDescription ||
+      product?.shortDescriptionEn ||
       product?.description ||
+      product?.descriptionEn ||
       product?.ingredients ||
       product?.howToUse
   );
@@ -389,12 +391,34 @@ export function ProductForm({
             className="mt-1.5 border-oak/50 bg-white"
           />
         </Field>
+        <Field
+          label="Σύντομη περιγραφή (αγγλικά)"
+          htmlFor="shortDescriptionEn"
+          hint="Αν μείνει κενό, φαίνεται το ελληνικό"
+        >
+          <Textarea
+            id="shortDescriptionEn"
+            name="shortDescriptionEn"
+            rows={2}
+            defaultValue={product?.shortDescriptionEn ?? ""}
+            className="mt-1.5 border-oak/50 bg-white"
+          />
+        </Field>
         <Field label="Πλήρης περιγραφή" htmlFor="description">
           <Textarea
             id="description"
             name="description"
             rows={4}
             defaultValue={product?.description ?? ""}
+            className="mt-1.5 border-oak/50 bg-white"
+          />
+        </Field>
+        <Field label="Πλήρης περιγραφή (αγγλικά)" htmlFor="descriptionEn">
+          <Textarea
+            id="descriptionEn"
+            name="descriptionEn"
+            rows={4}
+            defaultValue={product?.descriptionEn ?? ""}
             className="mt-1.5 border-oak/50 bg-white"
           />
         </Field>
@@ -417,6 +441,15 @@ export function ProductForm({
             name="howToUse"
             rows={4}
             defaultValue={product?.howToUse ?? ""}
+            className="mt-1.5 border-oak/50 bg-white"
+          />
+        </Field>
+        <Field label="Οδηγίες χρήσης (αγγλικά)" htmlFor="howToUseEn">
+          <Textarea
+            id="howToUseEn"
+            name="howToUseEn"
+            rows={4}
+            defaultValue={product?.howToUseEn ?? ""}
             className="mt-1.5 border-oak/50 bg-white"
           />
         </Field>

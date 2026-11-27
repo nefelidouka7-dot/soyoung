@@ -43,6 +43,11 @@ export default async function ProductPage({ params }: Props) {
   ]);
   if (!product) notFound();
 
+  // Greek is the primary text; English falls back to it when not translated.
+  const text = (el: string | null, en: string | null) =>
+    locale === "en" ? en?.trim() || el : el;
+  const shortDescription = text(product.shortDescription, product.shortDescriptionEn);
+
   const categorySlug = product.category.parent?.slug ?? product.category.slug;
   const categoryName = product.category.parent?.name ?? product.category.name;
 
@@ -50,7 +55,7 @@ export default async function ProductPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
-    description: product.shortDescription,
+    description: shortDescription,
     sku: product.sku,
     brand: { "@type": "Brand", name: product.brand.name },
     image: product.images.map((i) => absoluteUrl(i.url)),
@@ -67,9 +72,15 @@ export default async function ProductPage({ params }: Props) {
   };
 
   const sections = [
-    { title: dict.product.description, content: product.description },
+    {
+      title: dict.product.description,
+      content: text(product.description, product.descriptionEn),
+    },
     { title: dict.product.ingredients, content: product.ingredients },
-    { title: dict.product.howToUse, content: product.howToUse },
+    {
+      title: dict.product.howToUse,
+      content: text(product.howToUse, product.howToUseEn),
+    },
     {
       title: dict.product.shippingReturns,
       content: dict.product.shippingReturnsBody,
@@ -126,7 +137,7 @@ export default async function ProductPage({ params }: Props) {
             compareAtPrice: product.compareAtPrice
               ? Number(product.compareAtPrice)
               : null,
-            shortDescription: product.shortDescription,
+            shortDescription,
             stock: product.stock,
             images: product.images,
             variants: product.variants.map((v) => ({

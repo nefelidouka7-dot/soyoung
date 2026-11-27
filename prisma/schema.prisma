@@ -231,10 +231,14 @@ model Product {
   name             String
   slug             String        @unique
   sku              String?       @unique
+  /** Greek (default locale) texts; the *En fields hold the English versions. */
   shortDescription String?
+  shortDescriptionEn String?
   description      String?       @db.Text
+  descriptionEn    String?       @db.Text
   ingredients      String?       @db.Text
   howToUse         String?       @db.Text
+  howToUseEn       String?       @db.Text
   productType      String?
   volume           String?
   weight           String?
