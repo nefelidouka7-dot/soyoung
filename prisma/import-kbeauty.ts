@@ -67,6 +67,26 @@ const DEMO_BRAND_SLUGS = [
   "cerave",
 ];
 
+/**
+ * Used when a database lacks the catalogue's category (production has a
+ * smaller tree than the local seed). Navigation is driven by productType,
+ * so mapping onto a broader category loses nothing in the menu.
+ */
+const CATEGORY_FALLBACK: Record<string, string[]> = {
+  treatments: ["serums", "skincare"],
+  toners: ["skincare"],
+  "sun-protection": ["skincare"],
+  "eye-care": ["skincare"],
+  masks: ["skincare"],
+  cleansers: ["skincare"],
+  moisturizers: ["skincare"],
+  "face-makeup": ["makeup"],
+  "body-wash": ["body"],
+  "body-moisturizers": ["body"],
+  shampoo: ["haircare"],
+  "hair-treatments": ["haircare"],
+};
+
 const args = new Set(process.argv.slice(2));
 const DRY = args.has("--dry-run");
 const UPDATE = args.has("--update");
@@ -159,7 +179,11 @@ async function main() {
     let updated = 0;
     let skipped = 0;
     for (const p of catalog.products) {
-      const categoryId = categories.get(p.category);
+      const categoryId =
+        categories.get(p.category) ??
+        (CATEGORY_FALLBACK[p.category] ?? [])
+          .map((slug) => categories.get(slug))
+          .find(Boolean);
       const brandId = brandIds.get(p.brand);
       if (!categoryId || !brandId) {
         console.warn(`  ! ${p.slug}: unknown category "${p.category}" or brand "${p.brand}"`);
