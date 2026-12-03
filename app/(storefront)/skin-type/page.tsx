@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
 import { ProductCard } from "@/features/products/components/product-card";
 import { ProductGrid } from "@/features/products/components/product-grid";
 import {
@@ -30,11 +31,26 @@ const GOALS = [
   { id: "redness", key: "redness", concerns: ["redness"] },
 ] as const;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const dict = await getServerDictionary();
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const [dict, locale, sp] = await Promise.all([
+    getServerDictionary(),
+    getLocale(),
+    searchParams,
+  ]);
+  const title =
+    locale === "el"
+      ? "Κορεάτικα καλλυντικά για τον τύπο επιδερμίδας σου (quiz)"
+      : dict.nav.findForMySkin;
   return {
-    title: dict.nav.findForMySkin,
+    title,
     description: dict.skinType.subhead,
+    alternates: { canonical: "/skin-type" },
+    // Quiz steps (?type=&age=&goal=) are personal results, not landing pages.
+    ...(Object.keys(sp).length > 0 ? { robots: NO_INDEX } : {}),
   };
 }
 

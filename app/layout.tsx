@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, EB_Garamond, Manrope } from "next/font/google";
 import { Providers } from "@/components/providers";
-import { serializeJsonLd } from "@/lib/json-ld";
-import { STORE_NAME, absoluteUrl, metadataBaseUrl } from "@/lib/utils";
+import {
+  DEFAULT_OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_TITLE,
+} from "@/lib/seo";
+import { STORE_NAME, metadataBaseUrl } from "@/lib/utils";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -35,15 +40,47 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   metadataBase: metadataBaseUrl(),
   title: {
-    default: `${STORE_NAME} — Beauty, chosen with intention`,
+    default: SITE_TITLE,
     template: `%s · ${STORE_NAME}`,
   },
-  description:
-    "Discover skincare, makeup and beauty essentials selected for your everyday ritual.",
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  applicationName: STORE_NAME,
+  category: "shopping",
   openGraph: {
     type: "website",
     locale: "el_GR",
+    alternateLocale: ["en_GB"],
     siteName: STORE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: DEFAULT_OG_IMAGE, alt: SITE_TITLE }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  // Set these in the deployment env once the site is verified in each tool.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+      : {}),
+    ...(process.env.BING_SITE_VERIFICATION
+      ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }
+      : {}),
   },
 };
 
@@ -52,20 +89,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const orgJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: STORE_NAME,
-    url: absoluteUrl(),
-  };
-
   return (
-    <html lang="el" className={`${cormorant.variable} ${garamondGreek.variable} ${manrope.variable}`}>
+    <html lang="el" data-scroll-behavior="smooth" className={`${cormorant.variable} ${garamondGreek.variable} ${manrope.variable}`}>
       <body className="min-h-screen antialiased">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }}
-        />
         <Providers>{children}</Providers>
       </body>
     </html>

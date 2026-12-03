@@ -13,6 +13,7 @@ import {
   MAX_PRODUCT_IMAGE_BYTES,
   MAX_PRODUCT_VIDEO_BYTES,
 } from "@/lib/media-limits";
+import { MAX_TIKTOK_VIDEOS, resolveTiktokUrl } from "@/lib/tiktok";
 
 const productSchema = z.object({
   name: z.string().min(1, "Το όνομα είναι υποχρεωτικό"),
@@ -218,6 +219,28 @@ function mediaUrlField(formData: FormData, name: string) {
   return url ? { url } : { error: "Μη έγκυρο URL βίντεο/εικόνας." };
 }
 
+/** TikTok links from the form, resolved to canonical URLs (deduped, in order). */
+async function collectTiktokUrls(
+  formData: FormData
+): Promise<{ urls: string[]; error?: string }> {
+  const raw = formData
+    .getAll("tiktokUrls")
+    .map((v) => String(v).trim())
+    .filter(Boolean);
+  if (raw.length > MAX_TIKTOK_VIDEOS) {
+    return { urls: [], error: `Έως ${MAX_TIKTOK_VIDEOS} βίντεο TikTok ανά προϊόν.` };
+  }
+  const resolved = await Promise.all(raw.map((url) => resolveTiktokUrl(url)));
+  const bad = raw.find((_, i) => !resolved[i]);
+  if (bad) {
+    return {
+      urls: [],
+      error: `Δεν αναγνωρίστηκε το link TikTok: ${bad.slice(0, 80)}. Βάλε το link του βίντεο (Κοινοποίηση → Αντιγραφή συνδέσμου).`,
+    };
+  }
+  return { urls: [...new Set(resolved as string[])] };
+}
+
 async function collectImageUrls(formData: FormData): Promise<string[]> {
   const fromText = String(formData.get("imageUrls") ?? "")
     .split("\n")
@@ -343,6 +366,8 @@ export async function createProduct(
   }
   const videoUrl = videoField.url;
   const videoPosterUrl = posterField.url;
+  const tiktok = await collectTiktokUrls(formData);
+  if (tiktok.error) return { error: tiktok.error };
   const variants = collectVariants(formData);
   let productId: string;
   try {
@@ -376,6 +401,7 @@ export async function createProduct(
         seoDescription: data.seoDescription,
         videoUrl,
         videoPosterUrl: videoUrl ? videoPosterUrl : null,
+        tiktokUrls: tiktok.urls,
         publishedAt: data.publishedAt,
         skinTypes: data.skinTypeIds.length
           ? { create: data.skinTypeIds.map((skinTypeId) => ({ skinTypeId })) }
@@ -441,6 +467,8 @@ export async function updateProduct(
   }
   const videoUrl = videoField.url;
   const videoPosterUrl = posterField.url;
+  const tiktok = await collectTiktokUrls(formData);
+  if (tiktok.error) return { error: tiktok.error };
   const variants = collectVariants(formData);
 
   const stockBaselineRaw = String(formData.get("stockOriginal") ?? "").trim();
@@ -545,6 +573,7 @@ export async function updateProduct(
           seoDescription: data.seoDescription,
           videoUrl,
           videoPosterUrl: videoUrl ? videoPosterUrl : null,
+          tiktokUrls: tiktok.urls,
           // First time it went live; later saves keep the original date.
           publishedAt:
             current.publishedAt ??
@@ -658,6 +687,7 @@ export async function duplicateProduct(
         seoDescription: product.seoDescription,
         videoUrl: product.videoUrl,
         videoPosterUrl: product.videoPosterUrl,
+        tiktokUrls: product.tiktokUrls,
         brandId: product.brandId,
         categoryId: product.categoryId,
         skinTypes: product.skinTypes.length

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { LoginPageView } from "@/features/auth/components/login-form";
 import { auth } from "@/lib/auth";
@@ -10,7 +11,7 @@ const ADMIN_ROLES: Role[] = ["ADMIN", "SUPER_ADMIN", "MANAGER", "EDITOR"];
 
 export async function generateMetadata(): Promise<Metadata> {
   const dict = await getServerDictionary();
-  return { title: dict.auth.signIn };
+  return { title: dict.auth.signIn, robots: NO_INDEX };
 }
 
 export default async function LoginPage({

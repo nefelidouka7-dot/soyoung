@@ -10,16 +10,43 @@ import { ProductCard } from "@/features/products/components/product-card";
 import { ProductGrid } from "@/features/products/components/product-grid";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { interpolate } from "@/lib/i18n";
+import { JsonLd } from "@/components/json-ld";
+import {
+  breadcrumbJsonLd,
+  cleanSeoTitle,
+  itemListJsonLd,
+  NO_INDEX,
+  snippet,
+} from "@/lib/seo";
+import { absoluteUrl, STORE_NAME } from "@/lib/utils";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const brand = await findBrandBySlug(slug);
-  if (!brand) return { title: "Brand" };
+  if (!brand) return { title: "Brand", robots: NO_INDEX };
+  const url = absoluteUrl(`/brands/${brand.slug}`);
+  const custom = cleanSeoTitle(brand.seoTitle);
+  const title =
+    custom && custom !== brand.name
+      ? custom
+      : `${brand.name}: κορεάτικα καλλυντικά ${brand.name} online`;
+  const description =
+    brand.seoDescription ??
+    snippet(
+      `Αγόρασε ${brand.name} online στο ${STORE_NAME}: ${brand._count.products} προϊόντα ${brand.name} με αποστολή σε όλη την Ελλάδα σε 2–5 εργάσιμες. ${brand.description ?? ""}`
+    );
   return {
-    title: brand.seoTitle ?? brand.name,
-    description: brand.seoDescription ?? brand.description ?? undefined,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      ...(brand.banner || brand.logo ? { images: [brand.banner ?? brand.logo!] } : {}),
+    },
   };
 }
 
@@ -39,6 +66,28 @@ export default async function BrandPage({ params }: Props) {
 
   return (
     <div>
+      <JsonLd
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: `${brand.name} | ${STORE_NAME}`,
+            url: absoluteUrl(`/brands/${brand.slug}`),
+            about: {
+              "@type": "Brand",
+              name: brand.name,
+              ...(brand.logo ? { logo: absoluteUrl(brand.logo) } : {}),
+              ...(brand.website ? { sameAs: [brand.website] } : {}),
+            },
+          },
+          breadcrumbJsonLd([
+            { name: dict.listing.home, path: "/" },
+            { name: dict.nav.brands, path: "/brands" },
+            { name: brand.name },
+          ]),
+          ...(products.products.length > 0 ? [itemListJsonLd(products.products)] : []),
+        ]}
+      />
       <div className="relative h-48 overflow-hidden bg-bg-muted sm:h-64 lg:h-72">
         <Image
           src={brand.banner ?? "/images/placeholder-hero.svg"}

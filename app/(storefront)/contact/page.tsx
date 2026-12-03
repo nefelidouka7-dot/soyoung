@@ -11,17 +11,24 @@ import {
   TIKTOK_URL,
 } from "@/lib/constants";
 import { getLocale } from "@/lib/i18n/server";
+import { JsonLd } from "@/components/json-ld";
+import { localStoreJsonLd } from "@/lib/seo";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 
-export const metadata: Metadata = {
-  title: "Επικοινωνία",
-  description: "Στοιχεία επικοινωνίας και ωράριο του καταστήματος SoYoung.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { pickup } = await getStoreSettings();
+  return {
+    title: `Κατάστημα κορεάτικων καλλυντικών στην ${pickup.city} · Επικοινωνία`,
+    description: `Το κατάστημα SoYoung στην ${pickup.city} (${pickup.line1}): κορεάτικα καλλυντικά K-beauty, ωράριο, τηλέφωνο ${pickup.phone} και παραλαβή των online παραγγελιών από το κατάστημα.`,
+    alternates: { canonical: "/contact" },
+  };
+}
 
 const COPY = {
   el: {
     title: "Επικοινωνία",
-    intro: "Επισκεφθείτε μας στο κατάστημα ή επικοινωνήστε μαζί μας τηλεφωνικά ή με email.",
+    intro:
+      "Το SoYoung είναι eshop κορεάτικων καλλυντικών με αποστολή σε όλη την Ελλάδα και φυσικό κατάστημα στην Κοζάνη. Επισκεφθείτε μας για συμβουλή στη ρουτίνα σας, παραλάβετε την online παραγγελία σας από το κατάστημα ή επικοινωνήστε μαζί μας τηλεφωνικά ή με email.",
     address: "Διεύθυνση",
     map: "Άνοιγμα στον χάρτη",
     phone: "Τηλέφωνο",
@@ -37,7 +44,8 @@ const COPY = {
   },
   en: {
     title: "Contact",
-    intro: "Visit our store, or reach us by phone or email.",
+    intro:
+      "SoYoung is an online Korean beauty shop shipping across Greece, with a store in Kozani. Visit us for routine advice, pick up your online order in store, or reach us by phone or email.",
     address: "Address",
     map: "Open in maps",
     phone: "Phone",
@@ -78,6 +86,7 @@ export default async function ContactPage() {
 
   return (
     <div className="container-page py-14 lg:py-20">
+      <JsonLd data={localStoreJsonLd(settings)} />
       <h1 className="font-serif text-3xl text-ink sm:text-4xl">{t.title}</h1>
       <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-muted">
         {t.intro}

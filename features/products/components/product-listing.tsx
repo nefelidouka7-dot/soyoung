@@ -20,8 +20,19 @@ import {
   categoryDescription,
   categoryLabel,
 } from "@/lib/i18n/nav";
-import type { Dictionary } from "@/lib/i18n/types";
+import type { Dictionary, Locale } from "@/lib/i18n/types";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/json-ld";
+import {
+  breadcrumbJsonLd,
+  CATEGORY_SEO,
+  cleanSeoTitle,
+  itemListJsonLd,
+  listingIndexing,
+  NO_INDEX,
+  productTypeSeo,
+  snippet,
+} from "@/lib/seo";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -38,27 +49,103 @@ function parseList(v: string | string[] | undefined) {
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-export async function generateMetadata({
-  params,
+type SeoCategory = keyof typeof CATEGORY_SEO;
+
+function categorySeo(slug: string | undefined, locale: Locale) {
+  return slug && slug in CATEGORY_SEO
+    ? CATEGORY_SEO[slug as SeoCategory][locale]
+    : null;
+}
+
+/** The one product type a listing is filtered to, if exactly one. */
+function singleType(sp: Record<string, string | string[] | undefined>) {
+  const types = parseList(sp.type);
+  return types.length === 1 ? types[0] : null;
+}
+
+/**
+ * Metadata for a listing route (/skincare, /makeup, /offers…). `basePath` is
+ * the route itself; `searchParams` are the visitor's own (not ones a wrapper
+ * page adds), so canonical URLs match what's in the address bar.
+ */
+export async function listingMetadata({
+  basePath,
+  category,
+  searchParams,
+  fallbackTitle,
+  fallbackDescription,
 }: {
-  params: Promise<{ category?: string }>;
+  basePath: string;
+  category?: string;
+  searchParams: SearchParams;
+  fallbackTitle?: string;
+  fallbackDescription?: string;
 }): Promise<Metadata> {
-  const { category } = await params;
-  const dict = await getServerDictionary();
-  const cat = category ? await findCategoryBySlug(category) : null;
-  const title = categoryLabel(
+  const [sp, dict, locale] = await Promise.all([
+    searchParams,
+    getServerDictionary(),
+    getLocale(),
+  ]);
+  const { canonical, noindex } = listingIndexing(basePath, sp);
+
+  const concerns = parseList(sp.concern);
+  const skins = parseList(sp.skinType);
+  const ingredientSlug = typeof sp.ingredient === "string" ? sp.ingredient : undefined;
+  const type = singleType(sp);
+
+  const [cat, concernRow, skinRow] = await Promise.all([
+    category ? findCategoryBySlug(category).catch(() => null) : null,
+    concerns.length === 1 ? findConcernBySlug(concerns[0]).catch(() => null) : null,
+    skins.length === 1 ? findSkinTypeBySlug(skins[0]).catch(() => null) : null,
+  ]);
+  const intent = resolveSkinIntent(locale, concernRow, concernRow ? null : skinRow);
+  const ingredient = ingredientBySlug(ingredientSlug);
+  const ingredientCopy = ingredient ? ingredient[locale === "el" ? "el" : "en"] : null;
+
+  const catSeo = categorySeo(category, locale);
+  const categoryName = categoryLabel(
     dict,
     category,
-    cat?.seoTitle ?? cat?.name ?? "Shop"
+    cat?.name ??
+      fallbackTitle ??
+      (basePath === "/offers" ? dict.listing.offers : dict.listing.shop)
   );
-  const description = categoryDescription(
-    dict,
-    category,
-    cat?.seoDescription ?? cat?.description
-  );
+  const korean = locale === "el" ? "Κορεάτικα καλλυντικά" : "Korean skincare";
+
+  let title: string;
+  let description: string | undefined;
+  if (intent) {
+    title = `${intent.title}: ${korean}`;
+    description = intent.body;
+  } else if (ingredientCopy) {
+    title = `${ingredientCopy.title}: ${korean}`;
+    description = ingredientCopy.body;
+  } else if (type) {
+    const t = productTypeSeo(type, locale);
+    title = t.title;
+    description = t.description;
+  } else {
+    // The four main categories use the copy in lib/seo.ts: the seed's
+    // English seoTitle ("Skincare") isn't what Greek shoppers search for.
+    title = catSeo?.title ?? cleanSeoTitle(cat?.seoTitle) ?? categoryName;
+    description =
+      catSeo?.description ??
+      cat?.seoDescription ??
+      fallbackDescription ??
+      categoryDescription(dict, category, cat?.description);
+  }
+
+  const page = Number(typeof sp.page === "string" ? sp.page : 1);
+  if (page > 1) {
+    title = `${title} (${locale === "el" ? "σελίδα" : "page"} ${page})`;
+  }
+
   return {
     title,
-    description: description ?? undefined,
+    description: description ? snippet(description) : undefined,
+    alternates: { canonical },
+    openGraph: { title, description: description ? snippet(description) : undefined, url: canonical },
+    ...(noindex ? { robots: NO_INDEX } : {}),
   };
 }
 
@@ -172,11 +259,42 @@ export default async function CategoryListingPage({
           : dict.listing.shop)
   );
 
-  const title = focus?.title ?? categoryTitle;
+  // One product type (e.g. ?type=Serum) is a landing page of its own:
+  // "Κορεάτικοι οροί προσώπου" is what people search for, not "Περιποίηση".
+  const typeFilter = singleType(sp);
+  const typeSeo = !focus && typeFilter ? productTypeSeo(typeFilter, locale) : null;
+  const catSeo = categorySeo(categorySlug, locale);
+
+  const title = focus?.title ?? typeSeo?.h1 ?? catSeo?.h1 ?? categoryTitle;
 
   const description =
     focus?.body ??
+    typeSeo?.description ??
     categoryDescription(dict, categorySlug, category?.description);
+
+  const basePath = categorySlug ? `/${categorySlug}` : onSale ? "/offers" : "/";
+  const crumbs = [
+    { name: dict.listing.home, path: "/" },
+    ...(focus || typeSeo
+      ? [{ name: categoryTitle, path: basePath }, { name: title }]
+      : [{ name: title }]),
+  ];
+  // Category intro text for search, on the plain first page only.
+  const about = !focus && !typeSeo && page === 1 ? catSeo?.about : undefined;
+
+  // Pagination keeps every filter; only the page number changes.
+  const pageHref = (p: number) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(sp)) {
+      if (key === "page" || value == null) continue;
+      params.set(key, Array.isArray(value) ? value.join(",") : value);
+    }
+    // /offers adds offers=1 itself; keep its URLs clean.
+    if (!categorySlug && onSale) params.delete("offers");
+    if (p > 1) params.set("page", String(p));
+    const query = params.toString();
+    return query ? `?${query}` : basePath;
+  };
 
   const eyebrow = focus
     ? focus.kind === "goal"
@@ -198,6 +316,12 @@ export default async function CategoryListingPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          breadcrumbJsonLd(crumbs),
+          ...(result.products.length > 0 ? [itemListJsonLd(result.products)] : []),
+        ]}
+      />
       <header className="relative isolate overflow-hidden border-b border-oak/30">
         {heroImage ? (
           <>
@@ -240,11 +364,11 @@ export default async function CategoryListingPage({
               <li className="text-oak" aria-hidden>
                 /
               </li>
-              {focus ? (
+              {focus || typeSeo ? (
                 <>
                   <li>
                     <Link
-                      href={categorySlug ? `/${categorySlug}` : "/skincare"}
+                      href={categorySlug ? `/${categorySlug}` : basePath}
                       className="transition-colors hover:text-ink"
                     >
                       {categoryTitle}
@@ -323,20 +447,7 @@ export default async function CategoryListingPage({
                 (p) => (
                   <Link
                     key={p}
-                    href={`?${new URLSearchParams({
-                      ...(typeof sp.brand === "string" ? { brand: sp.brand } : {}),
-                      ...(typeof sp.skinType === "string"
-                        ? { skinType: sp.skinType }
-                        : {}),
-                      ...(typeof sp.concern === "string"
-                        ? { concern: sp.concern }
-                        : {}),
-                      ...(typeof sp.ingredient === "string"
-                        ? { ingredient: sp.ingredient }
-                        : {}),
-                      sort,
-                      page: String(p),
-                    }).toString()}`}
+                    href={pageHref(p)}
                     className={`inline-flex h-9 min-w-9 items-center justify-center px-2 text-sm ${
                       p === page
                         ? "bg-ink text-bg"
@@ -350,6 +461,19 @@ export default async function CategoryListingPage({
             </div>
           ) : null}
         </ProductFilters>
+
+        {about ? (
+          <section className="mx-auto mt-20 max-w-3xl border-t border-oak/30 pt-12 text-[15px] leading-[1.8] text-ink-muted">
+            <h2 className="font-serif text-2xl text-ink sm:text-[1.75rem]">
+              {catSeo?.title}
+            </h2>
+            {about.map((paragraph) => (
+              <p key={paragraph} className="mt-4">
+                {paragraph}
+              </p>
+            ))}
+          </section>
+        ) : null}
       </div>
     </div>
   );

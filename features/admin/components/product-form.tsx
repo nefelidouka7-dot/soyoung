@@ -24,6 +24,7 @@ import {
 } from "@/features/admin/actions/products";
 import { ProductImagesField } from "@/features/admin/components/product-images-field";
 import { ProductVideoField } from "@/features/admin/components/product-video-field";
+import { ProductTiktokField } from "@/features/admin/components/product-tiktok-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -352,6 +353,8 @@ export function ProductForm({
           initialPosterUrl={product?.videoPosterUrl}
           onUploadingChange={setVideoUploading}
         />
+
+        <ProductTiktokField initialUrls={product?.tiktokUrls ?? []} />
 
         <div className="flex flex-wrap gap-4">
           <label className="flex items-center gap-2 text-sm">

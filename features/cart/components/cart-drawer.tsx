@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, X } from "lucide-react";
+import { ArrowRight, Check, Minus, Plus, ShoppingBag, Trash2, Truck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useUIStore } from "@/lib/ui-store";
@@ -61,6 +61,7 @@ export function CartDrawer() {
   }, [open, close]);
 
   const remaining = Math.max(0, freeShippingThreshold - subtotal);
+  const itemCount = items.reduce((n, i) => n + i.quantity, 0);
   const progress = Math.min(100, (subtotal / freeShippingThreshold) * 100);
 
   if (!mounted) return null;
@@ -83,48 +84,66 @@ export function CartDrawer() {
         aria-modal="true"
         aria-label={dict.cart.yourBag}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-oak/30 px-5">
-          <h2 className="font-serif text-xl text-ink">{dict.cart.yourBag}</h2>
+        <div className="flex h-16 shrink-0 items-center justify-between px-5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="font-serif text-[1.4rem] leading-none text-ink">
+              {dict.cart.yourBag}
+            </h2>
+            {itemCount > 0 ? (
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-2 text-[11px] font-semibold tabular-nums text-bg">
+                {itemCount}
+              </span>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={close}
-            className="inline-flex h-9 w-9 items-center justify-center text-ink-muted transition-colors hover:text-ink"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-oak-soft/70 hover:text-ink"
             aria-label={dict.cart.closeCart}
           >
             <X className="h-5 w-5" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="shrink-0 border-b border-oak/30 px-5 py-4">
-          {remaining > 0 ? (
-            <>
-              <div className="flex justify-between text-xs text-ink-muted">
-                <span>
-                  {formatPrice(subtotal)} / {formatPrice(freeShippingThreshold)}
-                </span>
-                <span>{dict.cart.freeShipping}</span>
-              </div>
-              <div className="mt-2 h-1 w-full bg-oak/25">
-                <div
-                  className="h-full bg-coral-dark/80 transition-all duration-500"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-ink-muted">
-                {t((d) => d.cart.awayFromFree, {
-                  amount: formatPrice(remaining),
-                })}
-              </p>
-            </>
-          ) : (
-            <p className="text-xs text-ink-muted">{dict.cart.unlockedFree}</p>
-          )}
-        </div>
+        {items.length > 0 ? (
+          <div className="shrink-0 px-5 pb-2">
+            <div className="rounded-2xl bg-oak-soft/45 px-4 py-3.5">
+              {remaining > 0 ? (
+                <>
+                  <div className="flex items-center gap-2.5 text-[13px] text-ink">
+                    <Truck className="h-4 w-4 shrink-0 text-coral-dark" strokeWidth={1.75} />
+                    <span>
+                      {t((d) => d.cart.awayFromFree, {
+                        amount: formatPrice(remaining),
+                      })}
+                    </span>
+                  </div>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/80">
+                    <div
+                      className="h-full rounded-full bg-coral transition-[width] duration-500 ease-out"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2.5 text-[13px] text-ink">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sage text-white">
+                    <Check className="h-3 w-3" strokeWidth={2.5} />
+                  </span>
+                  {dict.cart.unlockedFree}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto px-5 py-3">
           {items.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="font-serif text-xl text-ink">
+            <div className="flex flex-col items-center py-16 text-center">
+              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-oak-soft/60">
+                <ShoppingBag className="h-6 w-6 text-ink-muted" strokeWidth={1.25} />
+              </span>
+              <p className="mt-6 font-serif text-[1.4rem] text-ink">
                 {dict.cart.emptyTitle}
               </p>
               <p className="mt-2 text-sm text-ink-muted">
@@ -133,51 +152,68 @@ export function CartDrawer() {
               <Link
                 href="/skincare"
                 onClick={close}
-                className="mt-6 inline-flex h-11 items-center bg-coral px-6 text-xs uppercase tracking-wide font-bold text-white hover:bg-coral-dark"
+                className="mt-7 inline-flex h-12 items-center rounded-full bg-coral px-7 text-[12px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-coral-dark"
               >
                 {dict.cart.shopSkincare}
               </Link>
             </div>
           ) : (
-            <ul className="space-y-5">
+            <ul className="divide-y divide-oak/30">
               {items.map((item) => (
                 <li
                   key={`${item.productId}-${item.variantId ?? "d"}`}
-                  className="flex gap-4"
+                  className="flex gap-4 py-5 first:pt-1 last:pb-1"
                 >
                   <Link
                     href={`/product/${item.slug}`}
                     onClick={close}
-                    className="relative h-24 w-20 shrink-0 overflow-hidden bg-white"
+                    className="relative h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-oak-soft/45"
                   >
                     <Image
                       src={item.image}
                       alt={item.name}
                       fill
-                      className="object-cover"
-                      sizes="80px"
+                      className="object-contain p-2 mix-blend-multiply"
+                      sizes="96px"
                     />
                   </Link>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] uppercase tracking-wider text-ink-muted">
-                      {item.brand}
-                    </p>
-                    <Link
-                      href={`/product/${item.slug}`}
-                      onClick={close}
-                      className="line-clamp-2 text-sm text-ink"
-                    >
-                      {item.name}
-                    </Link>
-                    {item.variantName ? (
-                      <p className="text-xs text-ink-muted">{item.variantName}</p>
-                    ) : null}
-                    <p className="mt-1 text-sm">{formatPrice(item.price)}</p>
-                    <div className="mt-2 flex items-center gap-3">
-                      <div className="inline-flex items-center border border-oak/60">
+
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+                          {item.brand}
+                        </p>
+                        <Link
+                          href={`/product/${item.slug}`}
+                          onClick={close}
+                          className="mt-1 line-clamp-2 font-serif text-[1.05rem] leading-snug text-ink hover:text-coral-dark"
+                        >
+                          {item.name}
+                        </Link>
+                        {item.variantName ? (
+                          <span className="mt-1.5 inline-block rounded-full bg-oak-soft/70 px-2.5 py-0.5 text-[11px] text-ink-muted">
+                            {item.variantName}
+                          </span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`${dict.cart.remove}: ${item.name}`}
+                        className="-mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-oak-soft/70 hover:text-ink"
+                        onClick={() =>
+                          removeItem(item.productId, item.variantId)
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    </div>
+
+                    <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+                      <div className="inline-flex h-9 items-center rounded-full border border-oak/70 bg-white/60">
                         <button
                           type="button"
-                          className="p-1.5"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-opacity hover:opacity-60"
                           aria-label={dict.cart.decreaseQty}
                           onClick={() =>
                             updateQuantity(
@@ -187,14 +223,14 @@ export function CartDrawer() {
                             )
                           }
                         >
-                          <Minus className="h-3.5 w-3.5" />
+                          <Minus className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </button>
-                        <span className="w-8 text-center text-sm">
+                        <span className="w-6 text-center text-sm tabular-nums">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
-                          className="p-1.5"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-opacity hover:opacity-60"
                           aria-label={dict.cart.increaseQty}
                           onClick={() =>
                             updateQuantity(
@@ -204,18 +240,19 @@ export function CartDrawer() {
                             )
                           }
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="text-xs text-ink-muted underline-offset-2 hover:underline"
-                        onClick={() =>
-                          removeItem(item.productId, item.variantId)
-                        }
-                      >
-                        {dict.cart.remove}
-                      </button>
+                      <div className="text-right">
+                        {item.quantity > 1 ? (
+                          <p className="text-[11px] tabular-nums text-ink-muted">
+                            {item.quantity} × {formatPrice(item.price)}
+                          </p>
+                        ) : null}
+                        <p className="text-[15px] font-medium tabular-nums text-ink">
+                          {formatPrice(item.price * item.quantity)}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -225,31 +262,35 @@ export function CartDrawer() {
         </div>
 
         {items.length > 0 ? (
-          <div className="shrink-0 border-t border-oak/30 bg-[#fff8f3] px-5 py-5">
-            <div className="flex justify-between text-sm">
-              <span>{dict.cart.subtotal}</span>
-              <span className="font-medium">{formatPrice(subtotal)}</span>
+          <div className="shrink-0 border-t border-oak/30 bg-[#fff8f3] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-sm text-ink-muted">{dict.cart.subtotal}</span>
+              <span className="font-serif text-[1.5rem] leading-none tabular-nums text-ink">
+                {formatPrice(subtotal)}
+              </span>
             </div>
-            {remaining > 0 ? (
-              <p className="mt-1 text-xs text-ink-muted">
-                {dict.cart.shippingAtCheckout}
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-sage-dark">
-                {dict.checkout.freeShipping}
-              </p>
-            )}
+            <p
+              className={`mt-1.5 text-xs ${remaining > 0 ? "text-ink-muted" : "text-sage-dark"}`}
+            >
+              {remaining > 0
+                ? dict.cart.shippingAtCheckout
+                : dict.checkout.freeShipping}
+            </p>
             <Link
               href="/checkout"
               onClick={close}
-              className="mt-4 flex h-12 w-full items-center justify-center bg-coral text-xs uppercase tracking-wide font-bold text-white hover:bg-coral-dark"
+              className="group mt-4 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-full bg-coral text-[12px] font-bold uppercase tracking-[0.12em] text-white shadow-[0_14px_30px_-18px_rgba(217,119,87,0.9)] transition-colors hover:bg-coral-dark"
             >
               {dict.cart.checkout}
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
+                strokeWidth={2}
+              />
             </Link>
             <Link
               href="/cart"
               onClick={close}
-              className="mt-2 flex h-10 w-full items-center justify-center text-xs uppercase tracking-wide text-ink underline-offset-4 hover:underline"
+              className="mt-1.5 flex h-10 w-full items-center justify-center text-[12px] text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
             >
               {dict.cart.viewBag}
             </Link>

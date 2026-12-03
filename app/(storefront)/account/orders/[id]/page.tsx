@@ -34,6 +34,11 @@ export default async function OrderDetailPage({
   if (!order) notFound();
 
   const dateLocale = locale === "el" ? "el-GR" : "en-GB";
+  // Timeline notes are staff-only (admin notes, stock/refund warnings): show the
+  // customer just the status steps, once each in a row.
+  const timeline = order.timeline.filter(
+    (t, i, all) => i === 0 || all[i - 1].status !== t.status
+  );
 
   return (
     <div>
@@ -135,13 +140,13 @@ export default async function OrderDetailPage({
             </p>
           </div>
 
-          {order.timeline.length > 0 ? (
+          {timeline.length > 0 ? (
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink">
                 {dict.account.timeline}
               </h3>
               <ol className="mt-4 space-y-3 border-l border-oak/40 pl-4">
-                {order.timeline.map((t) => (
+                {timeline.map((t) => (
                   <li key={t.id} className="relative text-sm">
                     <span className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-oak" />
                     <span className="text-ink">
@@ -151,9 +156,6 @@ export default async function OrderDetailPage({
                       {" · "}
                       {t.createdAt.toLocaleString(dateLocale)}
                     </span>
-                    {t.note ? (
-                      <p className="mt-0.5 text-ink-muted">{t.note}</p>
-                    ) : null}
                   </li>
                 ))}
               </ol>

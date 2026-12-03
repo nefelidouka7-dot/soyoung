@@ -1,4 +1,7 @@
 import { StorefrontChrome } from "@/components/layout/storefront-chrome";
+import { ScrollToTop } from "@/components/layout/scroll-to-top";
+import { JsonLd } from "@/components/json-ld";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { getNavigationData } from "@/server/repositories/navigation.repository";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 
@@ -16,8 +19,12 @@ export default async function StorefrontLayout({
   ]);
 
   return (
-    <StorefrontChrome navigation={navigation} storeSettings={storeSettings}>
-      {children}
-    </StorefrontChrome>
+    <>
+      <ScrollToTop />
+      <JsonLd data={[organizationJsonLd(storeSettings), websiteJsonLd()]} />
+      <StorefrontChrome navigation={navigation} storeSettings={storeSettings}>
+        {children}
+      </StorefrontChrome>
+    </>
   );
 }

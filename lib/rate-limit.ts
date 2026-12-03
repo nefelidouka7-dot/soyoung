@@ -51,5 +51,21 @@ export function clientIpFromHeaders(headers: Headers): string {
   if (trusted) {
     return headers.get(trusted)?.split(",")[0]?.trim() || "unknown";
   }
+  warnSharedBucketOnce();
   return "unknown";
+}
+
+let warnedSharedBucket = false;
+
+/**
+ * Without a client IP every visitor shares one "unknown" bucket, so one person
+ * hitting a limit (e.g. 30 failed logins) blocks that action for everyone.
+ */
+function warnSharedBucketOnce() {
+  if (warnedSharedBucket || process.env.NODE_ENV !== "production") return;
+  warnedSharedBucket = true;
+  console.warn(
+    "[rate-limit] TRUSTED_IP_HEADER is not set: all visitors share one rate-limit bucket. " +
+      "Put the app behind a reverse proxy and set TRUSTED_IP_HEADER (e.g. x-real-ip)."
+  );
 }

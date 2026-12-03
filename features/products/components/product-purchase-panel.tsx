@@ -21,6 +21,7 @@ import { MAX_QTY_PER_LINE } from "@/lib/checkout-options";
 import { useCartStore } from "@/features/cart/store";
 import { useWishlistStore } from "@/features/wishlist/store";
 import { useTranslation } from "@/lib/i18n/use-translation";
+import { useUIStore } from "@/lib/ui-store";
 
 const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 const LOW_STOCK = 5;
@@ -91,16 +92,34 @@ export function ProductPurchasePanel({ product }: Props) {
       : [{ id: "ph", url: "/images/placeholder-product.svg", alt: product.name }];
   }, [product.images, product.name, variant]);
 
-  // Sticky mobile bar appears once the main CTA has scrolled above the viewport.
+  // Sticky bar: shown once the main CTA has scrolled above the viewport, and
+  // hidden again when the related products (with their own add buttons)
+  // come into view. That section streams in later, so it is looked up on
+  // each check rather than observed once.
   useEffect(() => {
-    const el = ctaRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry) return;
-      setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-    });
-    io.observe(el);
-    return () => io.disconnect();
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const cta = ctaRef.current;
+      if (!cta) return;
+      const pastCta = cta.getBoundingClientRect().bottom < 0;
+      const stop = document.getElementById("related-products");
+      const reachedStop = stop
+        ? stop.getBoundingClientRect().top < window.innerHeight
+        : false;
+      setShowStickyBar(pastCta && !reachedStop);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
@@ -138,10 +157,13 @@ export function ProductPurchasePanel({ product }: Props) {
       quantity: qty,
       maxStock: stock,
     });
-    toast.success(dict.common.addedToBag);
     if (buyNow) {
       window.location.href = "/checkout";
+      return;
     }
+    // Open the bag (as product cards do): the added item, free-shipping
+    // progress and checkout are right there.
+    useUIStore.getState().openCart();
   }
 
   function toggleWishlist() {
@@ -160,9 +182,10 @@ export function ProductPurchasePanel({ product }: Props) {
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 xl:gap-20">
+    <div className="grid grid-cols-1 items-start gap-6 sm:gap-8 md:grid-cols-2 md:gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 xl:gap-20">
       {/* ── Gallery ─────────────────────────────────────────── */}
-      <div className="lg:sticky lg:top-28">
+      {/* Small tablets (one column): a narrower, centred, square gallery. */}
+      <div className="sm:max-md:mx-auto sm:max-md:w-full sm:max-md:max-w-lg md:sticky md:top-28">
         <MobileGallery
           images={images}
           productName={product.name}
@@ -216,7 +239,7 @@ export function ProductPurchasePanel({ product }: Props) {
           <div className="relative min-w-0 flex-1">
             <button
               type="button"
-              className="group relative block aspect-[4/5] w-full cursor-zoom-in overflow-hidden rounded-sm bg-surface"
+              className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-sm bg-surface md:aspect-[4/5]"
               onClick={() => setLightbox(true)}
               aria-label={dict.product.openGallery}
             >
@@ -276,9 +299,7 @@ export function ProductPurchasePanel({ product }: Props) {
       </div>
 
       {/* ── Info ────────────────────────────────────────────── */}
-      {/* Phones: a rounded sheet that overlaps the gallery's bottom edge. */}
-      <div className="relative z-10 -mx-4 -mt-14 rounded-t-[1.75rem] bg-bg px-5 pt-3 shadow-[0_-18px_40px_-28px_rgba(28,27,26,0.35)] sm:mx-0 sm:mt-0 sm:rounded-none sm:bg-transparent sm:px-0 sm:pt-0 sm:shadow-none lg:pt-2">
-        <span className="mx-auto mb-5 block h-1 w-10 rounded-full bg-oak sm:hidden" aria-hidden />
+      <div className="relative lg:pt-2">
 
         <div className="flex flex-col">
           <Link
@@ -287,7 +308,7 @@ export function ProductPurchasePanel({ product }: Props) {
           >
             <span
               className={cn(
-                "h-px w-6 bg-coral transition-[width] duration-500 group-hover:w-12 sm:w-8",
+                "hidden h-px w-8 bg-coral transition-[width] duration-500 group-hover:w-12 sm:block",
                 EASE
               )}
               aria-hidden
@@ -410,18 +431,27 @@ export function ProductPurchasePanel({ product }: Props) {
             disabled={stock < 1}
             onClick={() => addToCart(false)}
             className={cn(
-              "group relative inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-3 overflow-hidden rounded-full bg-coral px-5 text-[11px] sm:h-14 sm:px-6 sm:text-[12px] font-bold uppercase tracking-[0.14em] text-white shadow-[0_18px_40px_-20px_rgba(217,119,87,0.9)] transition-[background-color,box-shadow] duration-300 hover:bg-coral-dark disabled:cursor-not-allowed disabled:bg-ink/30 disabled:shadow-none"
+              "@container group relative inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-3 overflow-hidden rounded-full bg-coral px-5 text-[11px] sm:h-14 sm:px-6 sm:text-[12px] font-bold uppercase tracking-[0.14em] text-white shadow-[0_18px_40px_-20px_rgba(217,119,87,0.9)] transition-[background-color,box-shadow] duration-300 hover:bg-coral-dark disabled:cursor-not-allowed disabled:bg-ink/30 disabled:shadow-none"
             )}
           >
-            <span className="truncate">
-              {stock < 1 ? dict.product.outOfStockLabel : dict.product.addToCart}
-            </span>
-            {stock > 0 ? (
+            {/* Never cut with an ellipsis: the full label where it fits, else
+                the short one; the price only where there is room beside it. */}
+            {stock < 1 ? (
+              <span className="whitespace-nowrap">{dict.product.outOfStockLabel}</span>
+            ) : (
               <>
-                <span className="h-4 w-px bg-white/40 max-[380px]:hidden" aria-hidden />
-                <span className="tabular-nums max-[380px]:hidden">{formatPrice(price * qty)}</span>
+                <span className="hidden whitespace-nowrap @min-[21rem]:inline">
+                  {dict.product.addToCart}
+                </span>
+                <span className="whitespace-nowrap @min-[21rem]:hidden">
+                  {dict.common.add}
+                </span>
+                <span className="hidden h-4 w-px bg-white/40 @min-[11rem]:block" aria-hidden />
+                <span className="hidden tabular-nums @min-[11rem]:inline">
+                  {formatPrice(price * qty)}
+                </span>
               </>
-            ) : null}
+            )}
           </button>
         </div>
 
@@ -604,14 +634,16 @@ function MobileGallery({
             key={img.id}
             type="button"
             onClick={() => onOpen(i)}
-            className="relative aspect-square w-full shrink-0 snap-center bg-surface"
+            className="relative aspect-[5/4] w-full shrink-0 snap-center"
           >
-            <span className="absolute inset-8">
+            {/* Whole photo, never cropped. Multiply blending melts a
+                packshot's white background into the page's own colour. */}
+            <span className="absolute inset-x-6 inset-y-4">
               <Image
                 src={img.url}
                 alt={img.alt ?? productName}
                 fill
-                className="object-contain"
+                className="object-contain mix-blend-multiply"
                 sizes="100vw"
                 loading={i === 0 ? "eager" : "lazy"}
                 fetchPriority={i === 0 ? "high" : undefined}
@@ -627,7 +659,7 @@ function MobileGallery({
       ) : null}
       <div className="absolute right-4 top-4">{wishlist}</div>
       {images.length > 1 ? (
-        <div className="absolute inset-x-0 bottom-10 flex justify-center gap-1.5">
+        <div className="absolute inset-x-0 bottom-1 flex justify-center gap-1.5">
           {images.map((img, i) => (
             <button
               key={img.id}

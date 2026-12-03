@@ -173,7 +173,7 @@ export default async function AdminOrderDetailPage({
                 </AdminSelect>
               </div>
               <div>
-                <Label htmlFor="note">Note (optional)</Label>
+                <Label htmlFor="note">Εσωτερική σημείωση (δεν τη βλέπει ο πελάτης)</Label>
                 <Input
                   id="note"
                   name="note"

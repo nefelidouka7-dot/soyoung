@@ -4,14 +4,19 @@ import { ProductSort } from "@/features/products/components/product-sort";
 import { findProducts } from "@/server/repositories/product.repository";
 import { EmptyState } from "@/components/ui/empty-state";
 import { interpolate } from "@/lib/i18n";
-import { getServerDictionary } from "@/lib/i18n/server";
+import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 import type { Metadata } from "next";
 
+
 export async function generateMetadata(): Promise<Metadata> {
-  const dict = await getServerDictionary();
+  const [dict, locale] = await Promise.all([getServerDictionary(), getLocale()]);
   return {
-    title: dict.listing.bestSellers,
+    title:
+      locale === "el"
+        ? "Best sellers: τα πιο δημοφιλή κορεάτικα καλλυντικά"
+        : dict.listing.bestSellers,
     description: dict.home.bestSellersSubhead,
+    alternates: { canonical: "/best-sellers" },
   };
 }
 

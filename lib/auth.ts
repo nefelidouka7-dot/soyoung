@@ -75,11 +75,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const email = parsed.data.email.toLowerCase();
 
         // /api/auth/callback/credentials is reachable directly, bypassing
-        // loginAction's limits — throttle here too (per IP and per account).
+        // loginAction's limits — throttle here too. The tight per-account limit
+        // is per IP, so a stranger can't lock the real owner out by failing
+        // logins on purpose; the loose global one still slows distributed
+        // guessing.
         const ip = clientIpFromHeaders(request.headers);
         if (
           !rateLimit(`auth:ip:${ip}`, 30, LOGIN_WINDOW_MS).ok ||
-          !rateLimit(`auth:email:${email}`, 10, LOGIN_WINDOW_MS).ok
+          !rateLimit(`auth:ip-email:${ip}:${email}`, 10, LOGIN_WINDOW_MS).ok ||
+          !rateLimit(`auth:email:${email}`, 100, LOGIN_WINDOW_MS).ok
         ) {
           return null;
         }

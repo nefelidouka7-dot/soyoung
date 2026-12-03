@@ -24,7 +24,24 @@ function r2RemotePatterns(): NonNullable<
   }
 }
 
+/**
+ * Crawlers that get page metadata (title, description, canonical, JSON-LD in
+ * <head>) before the body instead of streamed after it. Next's default list,
+ * which already covers Google's and Bing's renderers, plus AI search crawlers:
+ * they read raw HTML and would otherwise miss metadata streamed in late.
+ */
+const HTML_LIMITED_BOTS = new RegExp(
+  [
+    // Next.js default (next/dist/shared/lib/router/utils/html-bots.js)
+    "[\\w-]-Google|Google-[\\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight",
+    // AI search / assistant crawlers
+    "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|MistralAI-User|Meta-ExternalAgent|cohere-ai|YouBot|Amazonbot",
+  ].join("|"),
+  "i"
+);
+
 const nextConfig: NextConfig = {
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   turbopack: {
     root: process.cwd(),
   },
@@ -60,12 +77,17 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              // React dev tooling needs eval; production builds don't.
+              process.env.NODE_ENV === "production"
+                ? "script-src 'self' 'unsafe-inline'"
+                : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
               "media-src 'self' https: blob:",
               "connect-src 'self' https:",
+              // TikTok's embed player on product pages (loads on tap).
+              "frame-src 'self' https://www.tiktok.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NO_INDEX } from "@/lib/seo";
 import { auth } from "@/lib/auth";
 import { getDictionary } from "@/lib/i18n";
 import { getServerDictionary } from "@/lib/i18n/server";
@@ -6,6 +7,7 @@ import { CheckoutWizard } from "@/features/checkout/components/checkout-wizard";
 
 export const metadata: Metadata = {
   title: getDictionary().checkout.title,
+  robots: NO_INDEX,
 };
 
 export default async function CheckoutPage({
@@ -21,7 +23,7 @@ export default async function CheckoutPage({
   return (
     <div className="container-page py-10 lg:py-14">
       {paymentFailed && dict ? (
-        <p className="mb-6 border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-coral">
+        <p className="mb-6 rounded-2xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral-dark">
           {dict.checkout.paymentFailed}
         </p>
       ) : null}

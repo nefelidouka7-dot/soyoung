@@ -341,14 +341,16 @@ function HeroSlide({
               </div>
             ) : null}
 
-            <h1 className="mt-4 font-serif text-[clamp(2.75rem,13vw,3.5rem)] leading-[0.98] tracking-[-0.025em] text-ink text-balance sm:mt-7 sm:text-[clamp(2.6rem,7vw,4.75rem)]">
+            {/* h2: the page's h1 is the SEO intro below, and a carousel would
+                otherwise repeat an h1 per slide. */}
+            <h2 className="mt-4 font-serif text-[clamp(2.75rem,13vw,3.5rem)] leading-[0.98] tracking-[-0.025em] text-ink text-balance sm:mt-7 sm:text-[clamp(2.6rem,7vw,4.75rem)]">
               <span className="block">{slide.headline}</span>
               {slide.headlineAccent ? (
                 <span className="mt-1 block italic text-coral">
                   {slide.headlineAccent}
                 </span>
               ) : null}
-            </h1>
+            </h2>
 
             {slide.subhead ? (
               <p className="mx-auto mt-4 line-clamp-2 max-w-[30ch] text-[15px] leading-[1.6] text-ink-muted sm:mx-0 sm:mt-7 sm:line-clamp-none sm:max-w-[34ch] sm:text-base sm:leading-[1.8]">

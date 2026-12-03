@@ -10,36 +10,74 @@ import {
 import { ProductPurchasePanel } from "@/features/products/components/product-purchase-panel";
 import { ProductAccordion } from "@/features/products/components/product-accordion";
 import { ProductReel } from "@/features/products/components/product-reel";
+import { ProductTiktokVideos } from "@/features/products/components/product-tiktok-videos";
 import { ProductCard } from "@/features/products/components/product-card";
 import { ProductGrid } from "@/features/products/components/product-grid";
 import { absoluteUrl, STORE_NAME } from "@/lib/utils";
-import { serializeJsonLd } from "@/lib/json-ld";
+import { JsonLd } from "@/components/json-ld";
+import {
+  breadcrumbJsonLd,
+  cleanSeoTitle,
+  NO_INDEX,
+  productTypeLabel,
+  returnPolicyJsonLd,
+  shippingDetailsJsonLd,
+  snippet,
+} from "@/lib/seo";
+import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 
 type Props = { params: Promise<{ slug: string }> };
 
+/** "COSRX Advanced Snail…": brand + name is how people search for a product. */
+function fullProductName(product: { name: string; brand: { name: string } }) {
+  return product.name.toLowerCase().startsWith(product.brand.name.toLowerCase())
+    ? product.name
+    : `${product.brand.name} ${product.name}`;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await findProductBySlug(slug);
-  if (!product) return { title: "Product" };
+  if (!product) return { title: "Product", robots: NO_INDEX };
+  const name = fullProductName(product);
+  const typeLabel = productTypeLabel(product.productType, "el");
+  const description =
+    product.seoDescription ??
+    snippet(
+      [
+        product.shortDescription,
+        `${name}${typeLabel ? ` · ${typeLabel}` : ""} στο ${STORE_NAME}, με αποστολή σε όλη την Ελλάδα.`,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+  const url = absoluteUrl(`/product/${product.slug}`);
   return {
-    title: product.seoTitle ?? product.name,
-    description: product.seoDescription ?? product.shortDescription ?? undefined,
+    // A seoTitle that's just the bare product name loses the brand people search by.
+    title: ((t) => (t && t !== product.name ? t : name))(cleanSeoTitle(product.seoTitle)),
+    description,
     openGraph: {
-      title: product.name,
-      description: product.shortDescription ?? undefined,
-      images: product.images[0] ? [{ url: product.images[0].url }] : [],
+      title: name,
+      description,
+      url,
+      images: product.images.slice(0, 4).map((image) => ({
+        url: image.url,
+        alt: image.alt ?? name,
+      })),
     },
-    alternates: { canonical: absoluteUrl(`/product/${product.slug}`) },
+    twitter: { card: "summary_large_image", title: name, description },
+    alternates: { canonical: url },
   };
 }
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const [product, dict, locale] = await Promise.all([
+  const [product, dict, locale, storeSettings] = await Promise.all([
     findProductBySlug(slug),
     getServerDictionary(),
     getLocale(),
+    getStoreSettings(),
   ]);
   if (!product) notFound();
 
@@ -51,25 +89,65 @@ export default async function ProductPage({ params }: Props) {
   const categorySlug = product.category.parent?.slug ?? product.category.slug;
   const categoryName = product.category.parent?.name ?? product.category.name;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: shortDescription,
-    sku: product.sku,
-    brand: { "@type": "Brand", name: product.brand.name },
-    image: product.images.map((i) => absoluteUrl(i.url)),
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "EUR",
-      price: Number(product.price),
-      availability:
-        product.stock > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      url: absoluteUrl(`/product/${product.slug}`),
-    },
+  const name = fullProductName(product);
+  const url = absoluteUrl(`/product/${product.slug}`);
+  const price = Number(product.price);
+  const variantPrices = product.variants
+    .map((v) => (v.price != null ? Number(v.price) : price))
+    .filter((p) => Number.isFinite(p));
+  const offerBase = {
+    priceCurrency: "EUR",
+    availability:
+      product.stock > 0
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+    itemCondition: "https://schema.org/NewCondition",
+    url,
+    seller: { "@id": absoluteUrl("/#organization") },
+    shippingDetails: shippingDetailsJsonLd(price, storeSettings),
+    hasMerchantReturnPolicy: returnPolicyJsonLd(),
   };
+  const lowPrice = Math.min(price, ...variantPrices);
+  const highPrice = Math.max(price, ...variantPrices);
+
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      "@id": `${url}#product`,
+      name,
+      description: text(product.description, product.descriptionEn) ?? shortDescription,
+      sku: product.sku ?? undefined,
+      brand: { "@type": "Brand", name: product.brand.name },
+      category: product.productType ?? categoryName,
+      image: product.images.map((i) => absoluteUrl(i.url)),
+      url,
+      ...(product.volume ? { size: product.volume } : {}),
+      offers:
+        lowPrice !== highPrice
+          ? {
+              "@type": "AggregateOffer",
+              ...offerBase,
+              lowPrice,
+              highPrice,
+              offerCount: product.variants.length,
+            }
+          : { "@type": "Offer", ...offerBase, price },
+    },
+    breadcrumbJsonLd([
+      { name: dict.listing.home, path: "/" },
+      { name: categoryName, path: `/${categorySlug}` },
+      ...(product.productType && productTypeLabel(product.productType, locale)
+        ? [
+            {
+              name: productTypeLabel(product.productType, locale)!,
+              path: `/${categorySlug}?type=${encodeURIComponent(product.productType)}`,
+            },
+          ]
+        : []),
+      { name },
+    ]),
+  ];
 
   const sections = [
     {
@@ -97,14 +175,11 @@ export default async function ProductPage({ params }: Props) {
 
   return (
     <div className="pb-16 lg:pb-24">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-      />
+      <JsonLd data={jsonLd} />
 
-      <div className="container-page pt-6 lg:pt-10">
+      <div className="container-page pt-4 sm:pt-6 lg:pt-10">
         <nav
-          className="mb-6 text-[11px] uppercase tracking-[0.14em] text-ink-muted lg:mb-10"
+          className="mb-4 text-[11px] uppercase tracking-[0.14em] text-ink-muted sm:mb-6 lg:mb-10"
           aria-label="Breadcrumb"
         >
           <ol className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -225,6 +300,21 @@ export default async function ProductPage({ params }: Props) {
         />
       ) : null}
 
+      {product.tiktokUrls.length ? (
+        <Suspense fallback={null}>
+          <ProductTiktokVideos
+            urls={product.tiktokUrls}
+            posterFallback={product.images[0]?.url ?? null}
+            productName={product.name}
+            eyebrow={dict.product.tiktokEyebrow}
+            title={dict.product.tiktokTitle}
+            playLabel={dict.product.tiktokPlay}
+            viewOnTiktok={dict.product.tiktokViewOn}
+            loadNotice={dict.product.tiktokNotice}
+          />
+        </Suspense>
+      ) : null}
+
       {/* Streams in after the product itself, so it never delays the page. */}
       <Suspense fallback={null}>
         <RelatedProducts
@@ -257,7 +347,7 @@ async function RelatedProducts({
   if (related.length === 0) return null;
 
   return (
-    <section className="container-page mt-16 lg:mt-24">
+    <section id="related-products" className="container-page mt-16 lg:mt-24">
       <div className="mb-8 flex items-end justify-between gap-6 lg:mb-10">
         <h2 className="font-serif text-[2rem] leading-none tracking-tight text-ink sm:text-[2.6rem]">
           {title}

@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
+
 import { findAllBrands } from "@/server/repositories/product.repository";
 import { BrandDirectory } from "@/features/products/components/brand-directory";
-import { getServerDictionary } from "@/lib/i18n/server";
+import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const dict = await getServerDictionary();
+  const [dict, locale] = await Promise.all([getServerDictionary(), getLocale()]);
   return {
-    title: dict.nav.brands,
-    description: dict.brands.directoryHint,
+    title:
+      locale === "el"
+        ? "Κορεάτικα brands καλλυντικών (K-beauty) από Α έως Ω"
+        : dict.nav.brands,
+    description:
+      locale === "el"
+        ? "Όλα τα κορεάτικα brands του SoYoung: COSRX, SKIN1004, Anua, Beauty of Joseon, Medicube, Numbuzin, APLB, Torriden και πολλά ακόμα, με αποστολή σε όλη την Ελλάδα."
+        : dict.brands.directoryHint,
+    alternates: { canonical: "/brands" },
   };
 }
 

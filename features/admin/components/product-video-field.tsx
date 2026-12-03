@@ -112,7 +112,7 @@ export function ProductVideoField({
 
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-ink">Reel / TikTok video</p>
+          <p className="text-sm font-medium text-ink">Reel βίντεο (αρχείο)</p>
           <p className="mt-1 text-xs leading-relaxed text-ink-muted">
             Κάθετο βίντεο (9:16) για τη σελίδα προϊόντος. MP4 ή WebM, έως{" "}
             {MAX_MB}MB. Κράτα το σύντομο (15–30″) για γρήγορο φόρτωμα.

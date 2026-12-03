@@ -98,6 +98,7 @@ export type Dictionary = {
     decreaseQty: string;
     increaseQty: string;
     itemsCount: string;
+    summary: string;
   };
   checkout: {
     title: string;
@@ -197,6 +198,16 @@ export type Dictionary = {
     postalNeeded: string;
     selectedDelivery: string;
     selectedPayment: string;
+    stepBag: string;
+    stepDetails: string;
+    stepDelivery: string;
+    stepPayment: string;
+    stepOf: string;
+    itemsCount: string;
+    continueDelivery: string;
+    continueToDetails: string;
+    contact: string;
+    edit: string;
     success: {
       thanks: string;
       title: string;
@@ -209,6 +220,12 @@ export type Dictionary = {
       codNext: string;
       pickupNext: string;
       deliveryNext: string;
+      emailSentTo: string;
+      stepConfirmed: string;
+      stepPreparing: string;
+      stepPreparingDesc: string;
+      stepShipping: string;
+      stepPickup: string;
     };
   };
   common: {
@@ -352,6 +369,11 @@ export type Dictionary = {
     watchReelEyebrow: string;
     watchReelSupport: string;
     followOnInstagram: string;
+    tiktokEyebrow: string;
+    tiktokTitle: string;
+    tiktokPlay: string;
+    tiktokViewOn: string;
+    tiktokNotice: string;
     inStock: string;
     lowStock: string;
     quantity: string;

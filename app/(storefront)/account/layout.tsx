@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { NO_INDEX } from "@/lib/seo";
 import { auth } from "@/lib/auth";
 import { interpolate } from "@/lib/i18n";
 import { getServerDictionary } from "@/lib/i18n/server";
@@ -6,6 +8,8 @@ import {
   AccountNav,
   AccountSignOutMobile,
 } from "@/features/account/components/account-nav";
+
+export const metadata: Metadata = { robots: NO_INDEX };
 
 export default async function AccountLayout({
   children,

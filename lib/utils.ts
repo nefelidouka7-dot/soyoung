@@ -28,8 +28,13 @@ function appBaseUrl() {
   // Must be an absolute http(s) origin — values like "" or "/" break metadataBase.
   if (/^https?:\/\//i.test(explicit)) return explicit;
 
-  // Vercel sets this automatically during build/runtime (host only, no protocol).
-  const vercel = process.env.VERCEL_URL?.trim().replace(/\/$/, "") ?? "";
+  // Vercel sets these automatically (host only, no protocol). Prefer the
+  // production domain: VERCEL_URL is the per-deployment URL, and canonical
+  // links, the sitemap and structured data must name one stable address.
+  const vercel =
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
+      ?.trim()
+      .replace(/\/$/, "") ?? "";
   if (vercel && !/^https?:\/\//i.test(vercel)) return `https://${vercel}`;
   if (/^https?:\/\//i.test(vercel)) return vercel;
 
@@ -37,6 +42,8 @@ function appBaseUrl() {
 }
 
 export function absoluteUrl(path = "") {
+  // Already absolute (e.g. product images on R2): leave it alone.
+  if (/^https?:\/\//i.test(path)) return path;
   const base = appBaseUrl();
   if (!path || path === "/") return base;
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;

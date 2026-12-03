@@ -18,12 +18,26 @@ import {
   getHeroCarouselSettings,
   type HeroSlideView,
 } from "@/server/repositories/hero.repository";
+import type { Metadata } from "next";
+import { formatPrice } from "@/lib/utils";
 import { brand } from "@/lib/constants";
+import { JsonLd } from "@/components/json-ld";
+import { localStoreJsonLd, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
+import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 
+export const metadata: Metadata = {
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+};
+
 export default async function HomePage() {
-  const dict = await getServerDictionary();
-  const locale = await getLocale();
+  const [dict, locale, storeSettings] = await Promise.all([
+    getServerDictionary(),
+    getLocale(),
+    getStoreSettings(),
+  ]);
 
   let bestSellers: Awaited<ReturnType<typeof findProducts>> = {
     total: 0,
@@ -145,6 +159,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={localStoreJsonLd(storeSettings)} />
       <HomeHeroCarousel
         slides={heroSlides.length > 0 ? heroSlides : [fallbackHeroSlide]}
         settings={heroSettings}
@@ -303,6 +318,12 @@ export default async function HomePage() {
         reviews={homeReviews}
       />
 
+      <HomeIntro
+        locale={locale}
+        city={storeSettings.pickup.city}
+        freeShipping={storeSettings.freeShippingThreshold}
+      />
+
       <FollowUs
         headline={dict.home.followUsHeadline}
         subhead={dict.home.followUsSubhead}
@@ -311,3 +332,108 @@ export default async function HomePage() {
     </>
   );
 }
+
+/**
+ * What the shop is, in plain words: the page's h1 and the text search engines
+ * and AI assistants quote. Online first (all of Greece), the store second.
+ */
+function HomeIntro({
+  locale,
+  city,
+  freeShipping,
+}: {
+  locale: "el" | "en";
+  city: string;
+  freeShipping: number;
+}) {
+  const el = locale === "el";
+  const links = el
+    ? [
+        { href: "/skincare?type=Serum", label: "Κορεάτικοι οροί" },
+        { href: "/skincare?type=Sunscreen", label: "Κορεάτικα αντηλιακά" },
+        { href: "/skincare?type=Moisturizer", label: "Κορεάτικες κρέμες" },
+        { href: "/skincare?type=Toner", label: "Toners" },
+        { href: "/makeup", label: "Κορεάτικο μακιγιάζ" },
+        { href: "/brands", label: "Όλα τα brands" },
+      ]
+    : [
+        { href: "/skincare?type=Serum", label: "Korean serums" },
+        { href: "/skincare?type=Sunscreen", label: "Korean sunscreens" },
+        { href: "/skincare?type=Moisturizer", label: "Korean moisturizers" },
+        { href: "/skincare?type=Toner", label: "Toners" },
+        { href: "/makeup", label: "Korean makeup" },
+        { href: "/brands", label: "All brands" },
+      ];
+
+  return (
+    <section className="border-t border-oak/25 bg-bg-muted/40 py-20 lg:py-24">
+      <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-sage">
+            K-Beauty eshop
+          </p>
+          <h1 className="mt-4 font-serif text-[2rem] leading-tight text-ink sm:text-[2.5rem]">
+            {el
+              ? "Κορεάτικα καλλυντικά online, με αποστολή σε όλη την Ελλάδα"
+              : "Korean beauty online, shipped across Greece"}
+          </h1>
+          <ul className="mt-8 flex flex-wrap gap-2">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="inline-flex h-9 items-center border border-ink/15 px-4 text-[12px] text-ink transition-colors hover:border-ink/40"
+                >
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-4 text-[15px] leading-[1.8] text-ink-muted">
+          {el ? (
+            <>
+              <p>
+                Το SoYoung είναι ηλεκτρονικό κατάστημα κορεάτικων καλλυντικών
+                (K-beauty). Θα βρεις περιποίηση προσώπου, μακιγιάζ, μαλλιά και
+                σώμα από brands όπως COSRX, SKIN1004, Anua, Beauty of Joseon,
+                Medicube, Numbuzin, Torriden και Round Lab.
+              </p>
+              <p>
+                Επιλέγουμε φόρμουλες με ήπια, αποτελεσματικά συστατικά, όπως
+                centella asiatica, νιασιναμίδη, υαλουρονικό οξύ και βλέννα
+                σαλιγκαριού, και σε βοηθάμε να χτίσεις τη ρουτίνα σου ανά τύπο
+                επιδερμίδας και ανάγκη. Στέλνουμε σε όλη την Ελλάδα σε 2–5
+                εργάσιμες, δωρεάν από {formatPrice(freeShipping)}.
+              </p>
+              <p>
+                Αν είσαι στην {city}, πέρασε από το κατάστημά μας για συμβουλή
+                ή παράλαβε εκεί την online παραγγελία σου χωρίς μεταφορικά.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                SoYoung is an online Korean beauty (K-beauty) shop: skincare,
+                makeup, hair and body care from brands like COSRX, SKIN1004,
+                Anua, Beauty of Joseon, Medicube, Numbuzin, Torriden and Round
+                Lab.
+              </p>
+              <p>
+                We pick formulas with gentle, effective ingredients such as
+                centella asiatica, niacinamide, hyaluronic acid and snail mucin,
+                and help you build a routine for your skin type. We ship across
+                Greece in 2–5 business days, free from {formatPrice(freeShipping)}.
+              </p>
+              <p>
+                In {city}? Visit our store for advice, or pick up your online
+                order there with no shipping fee.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+

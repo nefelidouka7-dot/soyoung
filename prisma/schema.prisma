@@ -257,6 +257,8 @@ model Product {
   videoUrl         String?
   /** Optional poster frame for the product reel (lazy load until in view). */
   videoPosterUrl   String?
+  /** TikTok videos shown on the product page, canonical URLs, in order. */
+  tiktokUrls       String[]      @default([])
   brandId          String
   categoryId       String
   publishedAt      DateTime?

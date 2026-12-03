@@ -4,7 +4,8 @@ import {
   type PaymentMethod,
   type ShippingMethod,
 } from "@/lib/checkout-options";
-import type { Coupon, OrderStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { Coupon, OrderStatus } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 
@@ -346,162 +347,180 @@ export async function createOrderFromCheckout(input: {
   const paymentLabel =
     input.paymentMethod === "cod" ? "Cash on delivery" : "Card payment";
 
-  return prisma.$transaction(async (tx) => {
-    // Ledger rows for stock taken here; linked to the order once it exists so
-    // a cancellation can give back exactly what was taken.
-    const ledgerIds: string[] = [];
-    for (const line of totals.lines) {
-      if (line.variantId) {
-        const variant = await tx.productVariant.findFirst({
-          where: {
-            id: line.variantId,
-            active: true,
-            stock: { gte: line.quantity },
-          },
-        });
-        if (!variant) {
-          throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
-        }
-      }
-      const product = await tx.product.findFirst({
-        where: { id: line.productId, stock: { gte: line.quantity } },
-      });
-      if (!product) {
-        throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
-      }
+  // Order numbers come from count(): two concurrent checkouts can pick the same
+  // one and the second hits the unique constraint. Retry with a fresh number.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await createOrderTransaction();
+    } catch (e) {
+      const isOrderNumberClash =
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002" &&
+        JSON.stringify(e.meta?.target ?? "").includes("orderNumber");
+      if (!isOrderNumberClash || attempt >= 5) throw e;
+    }
+  }
 
-      if (commitStock) {
+  function createOrderTransaction() {
+    return prisma.$transaction(async (tx) => {
+      // Ledger rows for stock taken here; linked to the order once it exists so
+      // a cancellation can give back exactly what was taken.
+      const ledgerIds: string[] = [];
+      for (const line of totals.lines) {
         if (line.variantId) {
-          const updated = await tx.productVariant.updateMany({
+          const variant = await tx.productVariant.findFirst({
             where: {
               id: line.variantId,
               active: true,
               stock: { gte: line.quantity },
             },
+          });
+          if (!variant) {
+            throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
+          }
+        }
+        const product = await tx.product.findFirst({
+          where: { id: line.productId, stock: { gte: line.quantity } },
+        });
+        if (!product) {
+          throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
+        }
+
+        if (commitStock) {
+          if (line.variantId) {
+            const updated = await tx.productVariant.updateMany({
+              where: {
+                id: line.variantId,
+                active: true,
+                stock: { gte: line.quantity },
+              },
+              data: { stock: { decrement: line.quantity } },
+            });
+            if (updated.count === 0) {
+              throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
+            }
+          }
+          const updated = await tx.product.updateMany({
+            where: { id: line.productId, stock: { gte: line.quantity } },
             data: { stock: { decrement: line.quantity } },
           });
           if (updated.count === 0) {
             throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
           }
+          const entry = await tx.inventoryLedger.create({
+            data: {
+              productId: line.productId,
+              variantId: line.variantId,
+              change: -line.quantity,
+              type: "SALE",
+              note: input.markPaid ? "Order paid" : "Order placement",
+            },
+            select: { id: true },
+          });
+          ledgerIds.push(entry.id);
         }
-        const updated = await tx.product.updateMany({
-          where: { id: line.productId, stock: { gte: line.quantity } },
-          data: { stock: { decrement: line.quantity } },
-        });
-        if (updated.count === 0) {
-          throw new CheckoutError(`Insufficient stock for ${line.productName}.`);
+      }
+
+      // COD/offline orders use the coupon now, with an atomic guard so parallel
+      // checkouts can't exceed usageLimit. Card orders use it only once Viva
+      // confirms payment (markOrderPaidByProviderId): reserving it here would let
+      // anyone burn a limited coupon by starting card checkouts and never paying.
+      if (totals.coupon && (input.paymentMethod !== "card" || input.markPaid)) {
+        const reserved = await tx.$executeRaw`
+          UPDATE "Coupon" SET "usageCount" = "usageCount" + 1, "updatedAt" = NOW()
+          WHERE "id" = ${totals.coupon.id}
+            AND ("usageLimit" IS NULL OR "usageCount" < "usageLimit")`;
+        if (reserved === 0) {
+          throw new CheckoutError("This coupon has reached its usage limit.");
         }
-        const entry = await tx.inventoryLedger.create({
-          data: {
-            productId: line.productId,
-            variantId: line.variantId,
-            change: -line.quantity,
-            type: "SALE",
-            note: input.markPaid ? "Order paid" : "Order placement",
+      }
+
+      const status = input.markPaid ? "PAID" : "PENDING";
+      const paymentStatus = input.markPaid ? "PAID" : "PENDING";
+
+      const notesParts = [
+        fulfillmentLabel,
+        paymentLabel,
+        totals.paymentFee > 0 ? `COD fee €${totals.paymentFee.toFixed(2)}` : null,
+      ].filter(Boolean);
+
+      const orderNumber = await allocateOrderNumber(tx);
+
+      const order = await tx.order.create({
+        data: {
+          orderNumber,
+          accessToken: newOrderAccessToken(),
+          ...(input.userId
+            ? { user: { connect: { id: input.userId } } }
+            : {}),
+          email: input.email.toLowerCase(),
+          phone: input.phone ?? shipping.phone,
+          status,
+          paymentStatus,
+          subtotal: totals.subtotal,
+          discountAmount: totals.discountAmount,
+          shippingAmount: totals.shippingAmount + totals.paymentFee,
+          total: totals.total,
+          couponCode: totals.coupon?.code ?? null,
+          shippingMethod: input.shippingMethod,
+          shippingName: `${shipping.firstName} ${shipping.lastName}`,
+          shippingLine1: shipping.line1,
+          shippingLine2: shipping.line2 || null,
+          shippingCity: shipping.city,
+          ...(shipping.state ? { shippingState: shipping.state } : {}),
+          shippingPostal: shipping.postalCode,
+          shippingCountry: shipping.country,
+          shippingPhone: shipping.phone,
+          notes: notesParts.join(" · "),
+          paidAt: input.markPaid ? new Date() : null,
+          items: {
+            create: totals.lines.map((l) => ({
+              productId: l.productId,
+              variantId: l.variantId,
+              productName: l.productName,
+              variantName: l.variantName,
+              sku: l.sku,
+              brandName: l.brandName,
+              image: l.image,
+              howToUse: l.howToUse,
+              unitPrice: l.unitPrice,
+              quantity: l.quantity,
+              totalPrice: l.totalPrice,
+            })),
           },
-          select: { id: true },
-        });
-        ledgerIds.push(entry.id);
-      }
-    }
-
-    // Reserve the coupon use now (card orders included) with an atomic guard,
-    // so parallel checkouts can't exceed usageLimit. Released on cancellation.
-    if (totals.coupon) {
-      const reserved = await tx.$executeRaw`
-        UPDATE "Coupon" SET "usageCount" = "usageCount" + 1, "updatedAt" = NOW()
-        WHERE "id" = ${totals.coupon.id}
-          AND ("usageLimit" IS NULL OR "usageCount" < "usageLimit")`;
-      if (reserved === 0) {
-        throw new CheckoutError("This coupon has reached its usage limit.");
-      }
-    }
-
-    const status = input.markPaid ? "PAID" : "PENDING";
-    const paymentStatus = input.markPaid ? "PAID" : "PENDING";
-
-    const notesParts = [
-      fulfillmentLabel,
-      paymentLabel,
-      totals.paymentFee > 0 ? `COD fee €${totals.paymentFee.toFixed(2)}` : null,
-    ].filter(Boolean);
-
-    const orderNumber = await allocateOrderNumber(tx);
-
-    const order = await tx.order.create({
-      data: {
-        orderNumber,
-        accessToken: newOrderAccessToken(),
-        ...(input.userId
-          ? { user: { connect: { id: input.userId } } }
-          : {}),
-        email: input.email.toLowerCase(),
-        phone: input.phone ?? shipping.phone,
-        status,
-        paymentStatus,
-        subtotal: totals.subtotal,
-        discountAmount: totals.discountAmount,
-        shippingAmount: totals.shippingAmount + totals.paymentFee,
-        total: totals.total,
-        couponCode: totals.coupon?.code ?? null,
-        shippingMethod: input.shippingMethod,
-        shippingName: `${shipping.firstName} ${shipping.lastName}`,
-        shippingLine1: shipping.line1,
-        shippingLine2: shipping.line2 || null,
-        shippingCity: shipping.city,
-        ...(shipping.state ? { shippingState: shipping.state } : {}),
-        shippingPostal: shipping.postalCode,
-        shippingCountry: shipping.country,
-        shippingPhone: shipping.phone,
-        notes: notesParts.join(" · "),
-        paidAt: input.markPaid ? new Date() : null,
-        items: {
-          create: totals.lines.map((l) => ({
-            productId: l.productId,
-            variantId: l.variantId,
-            productName: l.productName,
-            variantName: l.variantName,
-            sku: l.sku,
-            brandName: l.brandName,
-            image: l.image,
-            howToUse: l.howToUse,
-            unitPrice: l.unitPrice,
-            quantity: l.quantity,
-            totalPrice: l.totalPrice,
-          })),
-        },
-        payment: {
-          create: {
-            provider: paymentProvider,
-            ...(input.paymentProviderId
-              ? { providerPaymentId: input.paymentProviderId }
-              : {}),
-            status: paymentStatus,
-            amount: totals.total,
-            method: input.paymentMethod,
+          payment: {
+            create: {
+              provider: paymentProvider,
+              ...(input.paymentProviderId
+                ? { providerPaymentId: input.paymentProviderId }
+                : {}),
+              status: paymentStatus,
+              amount: totals.total,
+              method: input.paymentMethod,
+            },
+          },
+          timeline: {
+            create: [
+              { status: "PENDING", note: "Order placed" },
+              ...(input.markPaid
+                ? [{ status: "PAID" as const, note: "Payment confirmed" }]
+                : []),
+            ],
           },
         },
-        timeline: {
-          create: [
-            { status: "PENDING", note: "Order placed" },
-            ...(input.markPaid
-              ? [{ status: "PAID" as const, note: "Payment confirmed" }]
-              : []),
-          ],
-        },
-      },
-      include: { items: true },
-    });
-
-    if (ledgerIds.length > 0) {
-      await tx.inventoryLedger.updateMany({
-        where: { id: { in: ledgerIds } },
-        data: { orderId: order.id },
+        include: { items: true },
       });
-    }
 
-    return order;
-  });
+      if (ledgerIds.length > 0) {
+        await tx.inventoryLedger.updateMany({
+          where: { id: { in: ledgerIds } },
+          data: { orderId: order.id },
+        });
+      }
+
+      return order;
+    });
+  }
 }
 
 /**
@@ -521,14 +540,63 @@ export async function markOrderPaidByProviderId(
 
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.order.updateMany({
-      where: { id: payment.orderId, paymentStatus: { not: "PAID" } },
+      where: {
+        id: payment.orderId,
+        paymentStatus: { not: "PAID" },
+        status: { notIn: FINAL_ORDER_STATUSES },
+      },
       data: { status: "PAID", paymentStatus: "PAID", paidAt: new Date() },
     });
     if (claimed.count === 0) {
+      // Paid after the order was cancelled: its stock and coupon were already
+      // released, so don't reopen it. Record the money and flag a refund.
+      const late = await tx.order.updateMany({
+        where: {
+          id: payment.orderId,
+          paymentStatus: { not: "PAID" },
+          status: { in: FINAL_ORDER_STATUSES },
+        },
+        data: { paymentStatus: "PAID", paidAt: new Date() },
+      });
+      if (late.count > 0) {
+        const warning = `Payment received after cancellation${
+          options?.transactionId ? ` (${options.transactionId})` : ""
+        }: refund it in Viva`;
+        console.error("[checkout] payment for a cancelled order", {
+          orderId: payment.orderId,
+        });
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: "PAID" },
+        });
+        await tx.orderTimeline.create({
+          data: {
+            orderId: payment.orderId,
+            status: payment.order.status,
+            note: warning,
+          },
+        });
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: {
+            notes: [payment.order.notes, `⚠ ${warning}`].filter(Boolean).join(" · "),
+          },
+        });
+      }
       const order = await tx.order.findUniqueOrThrow({
         where: { id: payment.orderId },
       });
       return { order, newlyPaid: false };
+    }
+
+    // Card orders use their coupon only once paid (see createOrderFromCheckout).
+    // The customer was already charged the discounted price, so count the use
+    // even if a parallel order reached usageLimit first.
+    if (payment.order.couponCode && payment.method === "card") {
+      await tx.coupon.updateMany({
+        where: { code: payment.order.couponCode },
+        data: { usageCount: { increment: 1 } },
+      });
     }
 
     // The customer has already been charged: never fail here. Lines we can't
@@ -729,7 +797,10 @@ export async function cancelOrderAndRelease(
       }
     }
 
-    if (order.couponCode) {
+    // An unpaid card order never used its coupon (it's counted at payment).
+    const couponUsed =
+      order.payment?.method !== "card" || order.paymentStatus === "PAID";
+    if (order.couponCode && couponUsed) {
       await tx.coupon.updateMany({
         where: { code: order.couponCode, usageCount: { gt: 0 } },
         data: { usageCount: { decrement: 1 } },
