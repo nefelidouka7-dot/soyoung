@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
@@ -211,6 +213,8 @@ export async function placeOrderAction(raw: unknown) {
       // Reserve stock for COD; card stock commits after Viva confirms payment.
       commitStock: !useCard,
     });
+    // Stock changed: product pages refresh in the background.
+    revalidateTag(STOREFRONT_TAG, "max");
 
     if (!useCard) {
       await sendOrderConfirmationEmail({

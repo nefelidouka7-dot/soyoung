@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { z } from "zod";
 import { OrderStatus } from "@prisma/client";
 import { prisma } from "@/db/prisma";
@@ -31,6 +32,7 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
   // Cancelling or refunding also gives back reserved stock and the coupon use.
   if (status === "CANCELLED" || status === "REFUNDED") {
     await cancelOrderAndRelease(orderId, note, status);
+    updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${orderId}`);
     return;
@@ -59,6 +61,7 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
     });
   });
 
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
 }

@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -74,6 +75,7 @@ async function wouldCreateCycle(id: string, parentId: string | null) {
 }
 
 function revalidateCategories() {
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/categories");
   revalidatePath("/");
 }

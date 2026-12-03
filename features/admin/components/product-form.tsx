@@ -783,7 +783,7 @@ export function ProductForm({
 
       <Collapsible
         title="Προχωρημένα"
-        hint="SKU, slug, κόστος"
+        hint="SKU, barcode, slug, κόστος"
         open={openAdvanced}
         onToggle={() => setOpenAdvanced((v) => !v)}
       >
@@ -793,6 +793,20 @@ export function ProductForm({
               id="sku"
               name="sku"
               defaultValue={product?.sku ?? ""}
+              className={fieldClass}
+            />
+          </Field>
+          <Field
+            label="Barcode (EAN)"
+            htmlFor="gtin"
+            hint="Ο αριθμός κάτω από το barcode της συσκευασίας. Τον χρειάζονται Google Shopping και Skroutz"
+          >
+            <Input
+              id="gtin"
+              name="gtin"
+              inputMode="numeric"
+              defaultValue={product?.gtin ?? ""}
+              placeholder="π.χ. 8809416470009"
               className={fieldClass}
             />
           </Field>

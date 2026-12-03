@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { formatPrice, cn } from "@/lib/utils";
 import { useCommerceSettings } from "@/lib/commerce-settings";
 import { MAX_QTY_PER_LINE } from "@/lib/checkout-options";
+import { Stars } from "@/features/reviews/components/stars";
 import { useCartStore } from "@/features/cart/store";
 import { useWishlistStore } from "@/features/wishlist/store";
 import { useTranslation } from "@/lib/i18n/use-translation";
@@ -50,9 +51,11 @@ type Props = {
     variants: Variant[];
     skinTypes: string[];
   };
+  /** Approved reviews: average and "12 αξιολογήσεις"; null when none. */
+  rating?: { average: number; label: string } | null;
 };
 
-export function ProductPurchasePanel({ product }: Props) {
+export function ProductPurchasePanel({ product, rating }: Props) {
   const { dict, t } = useTranslation();
   const { freeShippingThreshold } = useCommerceSettings();
   const [activeImage, setActiveImage] = useState(0);
@@ -319,6 +322,24 @@ export function ProductPurchasePanel({ product }: Props) {
           <h1 className="mt-3 font-serif text-[1.85rem] leading-[1.08] tracking-[-0.02em] text-ink text-balance sm:mt-4 sm:text-[2.6rem] sm:leading-[1.06] xl:text-[3.1rem]">
             {product.name}
           </h1>
+
+          {rating ? (
+            <a
+              href="#reviews"
+              className="mt-3 inline-flex items-center gap-2 text-[13px] text-ink-muted transition-colors hover:text-ink"
+            >
+              <Stars
+                rating={rating.average}
+                size="h-3.5 w-3.5"
+                label={dict.product.starsOutOf5.replace(
+                  "{rating}",
+                  rating.average.toFixed(1)
+                )}
+              />
+              <span className="tabular-nums text-ink">{rating.average.toFixed(1)}</span>
+              <span className="underline-offset-4 hover:underline">{rating.label}</span>
+            </a>
+          ) : null}
 
           {/* On phones the description drops below price + stock. */}
           {product.shortDescription ? (

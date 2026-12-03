@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { z } from "zod";
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/db/prisma";
@@ -21,6 +22,7 @@ export async function approveReview(id: string) {
     where: { id },
     data: { status: "APPROVED" satisfies ReviewStatus },
   });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
 
@@ -30,12 +32,14 @@ export async function hideReview(id: string) {
     where: { id },
     data: { status: "HIDDEN" satisfies ReviewStatus },
   });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
 
 export async function deleteReview(id: string) {
   await requireAdmin();
   await prisma.review.delete({ where: { id } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
 
@@ -134,6 +138,7 @@ export async function createCoupon(
     return { error: "Αποτυχία δημιουργίας coupon. Έλεγξε τα ποσά και δοκίμασε ξανά." };
   }
 
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
   return { success: `Το coupon ${code.trim().toUpperCase()} δημιουργήθηκε.` };
 }
@@ -141,12 +146,14 @@ export async function createCoupon(
 export async function toggleCoupon(id: string, active: boolean) {
   await requireAdmin(OPERATIONS_ROLES);
   await prisma.coupon.update({ where: { id }, data: { active } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
 }
 
 export async function deleteCoupon(id: string) {
   await requireAdmin(OPERATIONS_ROLES);
   await prisma.coupon.delete({ where: { id } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
 }
 
@@ -218,6 +225,7 @@ export async function adjustStock(
       return result;
     }
 
+    updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/inventory");
     revalidatePath("/admin/products");
     return result;
@@ -284,6 +292,7 @@ export async function saveStoreCommerceSettings(
     business,
   });
 
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/settings");
   revalidatePath("/contact");
   revalidatePath("/");

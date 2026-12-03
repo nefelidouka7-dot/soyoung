@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma, ProductStatus, VariantType } from "@prisma/client";
@@ -19,6 +20,11 @@ const productSchema = z.object({
   name: z.string().min(1, "Το όνομα είναι υποχρεωτικό"),
   slug: z.string().min(1).optional(),
   sku: z.string().optional(),
+  gtin: z
+    .string()
+    .trim()
+    .regex(/^(\d{8}|\d{12,14})$/, "Το barcode (EAN) πρέπει να έχει 8, 12, 13 ή 14 ψηφία")
+    .optional(),
   brandId: z.string().min(1, "Το brand είναι υποχρεωτικό"),
   categoryId: z.string().min(1, "Η κατηγορία είναι υποχρεωτική"),
   shortDescription: z.string().optional(),
@@ -66,6 +72,7 @@ function parseFormData(formData: FormData) {
     name: formData.get("name"),
     slug: formData.get("slug") || undefined,
     sku: formData.get("sku") || undefined,
+    gtin: String(formData.get("gtin") ?? "").replace(/\s/g, "") || undefined,
     brandId: formData.get("brandId"),
     categoryId: formData.get("categoryId"),
     shortDescription: formData.get("shortDescription") || undefined,
@@ -108,6 +115,7 @@ function toProductData(data: z.infer<typeof productSchema>) {
     name: data.name.trim(),
     slug,
     sku: data.sku?.trim() || null,
+    gtin: data.gtin || null,
     brandId: data.brandId,
     categoryId: data.categoryId,
     shortDescription: data.shortDescription?.trim() || null,
@@ -376,6 +384,7 @@ export async function createProduct(
         name: data.name,
         slug: data.slug,
         sku: data.sku,
+        gtin: data.gtin,
         brandId: data.brandId,
         categoryId: data.categoryId,
         shortDescription: data.shortDescription,
@@ -430,6 +439,7 @@ export async function createProduct(
     }
     throw e;
   }
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/products");
   redirect(`/admin/products/${productId}`);
 }
@@ -548,6 +558,7 @@ export async function updateProduct(
           name: data.name,
           slug: data.slug,
           sku: data.sku,
+          gtin: data.gtin,
           brandId: data.brandId,
           categoryId: data.categoryId,
           shortDescription: data.shortDescription,
@@ -610,6 +621,7 @@ export async function updateProduct(
       return null;
     });
     if (result) return result;
+    updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${id}`);
     revalidatePath(`/product/${data.slug}`);
@@ -629,6 +641,7 @@ export async function updateProduct(
 export async function deleteProduct(id: string) {
   await requireAdmin();
   await prisma.product.delete({ where: { id } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/products");
   redirect("/admin/products");
 }
@@ -710,6 +723,7 @@ export async function duplicateProduct(
       },
     });
 
+    updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${created.id}`);
     return { id: created.id, name: created.name };

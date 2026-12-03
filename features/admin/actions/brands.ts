@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -92,6 +93,7 @@ export async function createBrand(
     }
     throw e;
   }
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/brands");
   redirect("/admin/brands");
 }
@@ -118,6 +120,7 @@ export async function updateBrand(
     }
     throw e;
   }
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/brands");
   redirect("/admin/brands");
 }
@@ -129,5 +132,6 @@ export async function deleteBrand(id: string) {
     throw new Error("Δεν γίνεται διαγραφή brand που έχει προϊόντα.");
   }
   await prisma.brand.delete({ where: { id } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/brands");
 }

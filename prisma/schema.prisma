@@ -231,6 +231,8 @@ model Product {
   name             String
   slug             String        @unique
   sku              String?       @unique
+  /** Barcode (EAN-13 / GTIN) from the packaging: Google Shopping and Skroutz match products by it. */
+  gtin             String?
   /** Greek (default locale) texts; the *En fields hold the English versions. */
   shortDescription String?
   shortDescriptionEn String?

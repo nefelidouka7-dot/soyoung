@@ -25,6 +25,11 @@ import {
   snippet,
 } from "@/lib/seo";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
+import { getProductReviews } from "@/server/repositories/review.repository";
+import {
+  ProductReviews,
+  reviewCountLabel,
+} from "@/features/reviews/components/product-reviews";
 import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -80,6 +85,12 @@ export default async function ProductPage({ params }: Props) {
     getStoreSettings(),
   ]);
   if (!product) notFound();
+  const { summary: reviewSummary, reviews } = await getProductReviews(product.id).catch(
+    () => ({
+      summary: { average: 0, count: 0, distribution: [0, 0, 0, 0, 0] as [number, number, number, number, number] },
+      reviews: [],
+    })
+  );
 
   // Greek is the primary text; English falls back to it when not translated.
   const text = (el: string | null, en: string | null) =>
@@ -123,6 +134,27 @@ export default async function ProductPage({ params }: Props) {
       image: product.images.map((i) => absoluteUrl(i.url)),
       url,
       ...(product.volume ? { size: product.volume } : {}),
+      ...(product.gtin ? { gtin: product.gtin } : {}),
+      // Only real, approved reviews that the page shows below.
+      ...(reviewSummary.count > 0
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: reviewSummary.average,
+              reviewCount: reviewSummary.count,
+              bestRating: 5,
+              worstRating: 1,
+            },
+            review: reviews.slice(0, 5).map((r) => ({
+              "@type": "Review",
+              reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
+              author: { "@type": "Person", name: r.author || dict.product.anonymousReviewer },
+              datePublished: r.createdAt.slice(0, 10),
+              ...(r.title ? { name: r.title } : {}),
+              ...(r.comment ? { reviewBody: r.comment } : {}),
+            })),
+          }
+        : {}),
       offers:
         lowPrice !== highPrice
           ? {
@@ -227,6 +259,14 @@ export default async function ProductPage({ params }: Props) {
               locale === "el" ? s.skinType.nameEl : s.skinType.name
             ),
           }}
+          rating={
+            reviewSummary.count > 0
+              ? {
+                  average: reviewSummary.average,
+                  label: reviewCountLabel(reviewSummary.count, dict),
+                }
+              : null
+          }
         />
       </div>
 
@@ -284,6 +324,17 @@ export default async function ProductPage({ params }: Props) {
           />
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <ProductReviews
+          productId={product.id}
+          productSlug={product.slug}
+          summary={reviewSummary}
+          reviews={reviews}
+          dict={dict}
+          locale={locale}
+        />
+      </Suspense>
 
       {product.videoUrl ? (
         <ProductReel

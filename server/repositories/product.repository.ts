@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { STOREFRONT_CACHE, toPlain } from "@/lib/storefront-cache";
 import { prisma } from "@/db/prisma";
 import { ingredientBySlug } from "@/lib/ingredients";
 import type { Prisma, ProductStatus } from "@prisma/client";
@@ -113,7 +115,7 @@ const productCardInclude = {
   skinTypes: { include: { skinType: true } },
 } satisfies Prisma.ProductInclude;
 
-export async function findProducts(params: ProductListParams = {}) {
+async function findProductsUncached(params: ProductListParams = {}) {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 24;
   const where = buildWhere(params);
@@ -160,9 +162,15 @@ export function mapProductCard(
   };
 }
 
-/** Cached per request: generateMetadata and the page both need the product. */
-export const findProductBySlug = cache(async (slug: string) => {
-  return prisma.product.findFirst({
+/** Storefront listings: cached for a few minutes, cleared by admin changes. */
+export const findProducts = unstable_cache(
+  findProductsUncached,
+  ["findProducts"],
+  STOREFRONT_CACHE
+);
+
+async function findProductBySlugUncached(slug: string) {
+  const product = await prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
     include: {
       brand: true,
@@ -173,7 +181,20 @@ export const findProductBySlug = cache(async (slug: string) => {
       concerns: { include: { concern: true } },
     },
   });
-});
+  return product ? toPlain(product) : null;
+}
+
+const findProductBySlugCached = unstable_cache(
+  findProductBySlugUncached,
+  ["findProductBySlug"],
+  STOREFRONT_CACHE
+);
+
+/**
+ * A product page's product, with Decimals as numbers. Cached across visitors
+ * and deduplicated per request (generateMetadata and the page both use it).
+ */
+export const findProductBySlug = cache((slug: string) => findProductBySlugCached(slug));
 
 export async function findBrandBySlug(slug: string) {
   return prisma.brand.findFirst({
@@ -246,7 +267,7 @@ export async function findConcernBySlug(slug: string) {
   return prisma.concern.findFirst({ where: { slug, active: true } });
 }
 
-export async function getFilterFacets(categorySlug?: string) {
+async function getFilterFacetsUncached(categorySlug?: string) {
   const where: Prisma.ProductWhereInput = {
     status: "ACTIVE",
     ...(categorySlug
@@ -290,6 +311,12 @@ export async function getFilterFacets(categorySlug?: string) {
 
   return { brands, skinTypes, concerns, productTypes: types, minPrice, maxPrice };
 }
+
+export const getFilterFacets = unstable_cache(
+  getFilterFacetsUncached,
+  ["getFilterFacets"],
+  STOREFRONT_CACHE
+);
 
 export async function updateProductStatus(id: string, status: ProductStatus) {
   return prisma.product.update({ where: { id }, data: { status } });

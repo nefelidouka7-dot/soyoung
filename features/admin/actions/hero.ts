@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/db/prisma";
@@ -163,6 +164,7 @@ export async function createHeroSlide(
   if ("error" in next) return { error: next.error };
 
   await prisma.heroSlide.create({ data: next.data });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
   return { success: "Το slide προστέθηκε στο carousel της αρχικής." };
@@ -190,6 +192,7 @@ export async function updateHeroSlide(
   if ("error" in next) return { error: next.error };
 
   await prisma.heroSlide.update({ where: { id }, data: next.data });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
   revalidatePath(`/admin/hero/${id}`);
@@ -199,6 +202,7 @@ export async function updateHeroSlide(
 export async function toggleHeroSlide(id: string, active: boolean) {
   await requireAdmin();
   await prisma.heroSlide.update({ where: { id }, data: { active } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
 }
@@ -206,6 +210,7 @@ export async function toggleHeroSlide(id: string, active: boolean) {
 export async function deleteHeroSlide(id: string) {
   await requireAdmin();
   await prisma.heroSlide.delete({ where: { id } });
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
   redirect("/admin/hero");
@@ -234,6 +239,7 @@ export async function saveHeroCarouselSettings(
     update: { value },
   });
 
+  updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
   return {

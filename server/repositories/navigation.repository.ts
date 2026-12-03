@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { STOREFRONT_CACHE } from "@/lib/storefront-cache";
 import { prisma } from "@/db/prisma";
 import { mergeProductTypes } from "@/lib/catalog-taxonomy";
 
@@ -45,8 +47,8 @@ const EMPTY_NAVIGATION: NavigationData = {
  * menu stays complete even before every slot has stock. Brands still come
  * from the live catalog.
  */
-export const getNavigationData = cache(async (): Promise<NavigationData> => {
-  try {
+async function loadNavigationData(): Promise<NavigationData> {
+  {
     const [categories, brands, skinTypes, concerns, typeGroups, brandGroups] =
       await Promise.all([
         prisma.category.findMany({
@@ -151,6 +153,19 @@ export const getNavigationData = cache(async (): Promise<NavigationData> => {
       skinTypes,
       concerns,
     };
+  }
+}
+
+const loadNavigationCached = unstable_cache(
+  loadNavigationData,
+  ["navigation"],
+  STOREFRONT_CACHE
+);
+
+/** The storefront menu: cached across visitors, deduplicated per request. */
+export const getNavigationData = cache(async (): Promise<NavigationData> => {
+  try {
+    return await loadNavigationCached();
   } catch (error) {
     console.error("[navigation] Failed to load catalog navigation:", error);
     return EMPTY_NAVIGATION;
