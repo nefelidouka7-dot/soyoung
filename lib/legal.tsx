@@ -1,5 +1,6 @@
 import { getLocale } from "@/lib/i18n/server";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
+import { formatPrice } from "@/lib/utils";
 
 export type LegalSlug =
   | "privacy"
@@ -111,19 +112,19 @@ const el: Record<LegalSlug, LegalDoc> = {
   },
   shipping: {
     title: "Αποστολές",
-    updated: "Τελευταία ενημέρωση: Σεπτέμβριος 2026",
+    updated: "Τελευταία ενημέρωση: Δεκέμβριος 2026",
     sections: [
       {
         heading: "1. Περιοχές",
-        body: "Αποστέλλουμε στην Ελλάδα και σε χώρες της ΕΕ, εκτός αν άλλως δηλώνεται στο checkout.",
+        body: "Αποστέλλουμε σε όλη την Ελλάδα. Για αποστολή σε άλλη χώρα της ΕΕ, επικοινωνήστε μαζί μας.",
       },
       {
-        heading: "2. Χρόνοι",
-        body: "Τυπικός χρόνος παράδοσης 2–5 εργάσιμες ημέρες εντός Ελλάδας μετά την επιβεβαίωση πληρωμής. Διεθνείς χρόνοι ενδέχεται να διαφέρουν.",
+        heading: "2. Τρόποι αποστολής",
+        body: "{methods}",
       },
       {
         heading: "3. Κόστος",
-        body: "Τα μεταφορικά υπολογίζονται στο ταμείο. Παραγγελίες άνω του ορίου δωρεάν αποστολής (όπως εμφανίζεται στο κατάστημα) έχουν μηδενικά μεταφορικά εντός των καλυπτόμενων περιοχών.",
+        body: "{costs}",
       },
       {
         heading: "4. Καθυστερήσεις",
@@ -252,19 +253,19 @@ const en: Record<LegalSlug, LegalDoc> = {
   },
   shipping: {
     title: "Shipping",
-    updated: "Last updated: September 2026",
+    updated: "Last updated: December 2026",
     sections: [
       {
         heading: "1. Regions",
-        body: "We ship within Greece and the EU unless otherwise stated at checkout.",
+        body: "We ship across Greece. For delivery to another EU country, please contact us.",
       },
       {
-        heading: "2. Timing",
-        body: "Typical delivery is 2–5 business days in Greece after payment confirmation. International timing may vary.",
+        heading: "2. Delivery options",
+        body: "{methods}",
       },
       {
         heading: "3. Cost",
-        body: "Shipping is calculated at checkout. Orders above the free-shipping threshold shown in the store ship free within covered regions.",
+        body: "{costs}",
       },
       {
         heading: "4. Delays",
@@ -322,6 +323,28 @@ export async function getLegalDoc(slug: LegalSlug): Promise<LegalDoc> {
   ].filter(Boolean);
   const company = ` ${isEl ? "Στοιχεία επιχείρησης" : "Business details"}: ${identity.join(" · ")}.`;
 
+  // Shipping page: options and amounts as set in Admin → Settings.
+  const fee = formatPrice(settings.standardShippingFee);
+  const free = formatPrice(settings.freeShippingThreshold);
+  const cod = formatPrice(settings.codFee);
+  const boxnow = settings.boxnow.partnerId ? formatPrice(settings.boxnow.fee) : null;
+  const methods = isEl
+    ? [
+        "Courier στη διεύθυνσή σας: 2–5 εργάσιμες ημέρες από την επιβεβαίωση της παραγγελίας.",
+        boxnow &&
+          "BOX NOW locker: διαλέγετε στο ταμείο το locker που σας βολεύει και παραλαμβάνετε όποια ώρα θέλετε με τον κωδικό που σας στέλνει το BOX NOW, συνήθως σε 1–3 εργάσιμες.",
+        `Παραλαβή από το κατάστημα (${address}): συνήθως έτοιμη σε 1–2 εργάσιμες· θα σας ενημερώσουμε.`,
+      ]
+    : [
+        "Courier to your address: 2–5 business days after your order is confirmed.",
+        boxnow &&
+          "BOX NOW locker: choose a convenient locker at checkout and collect whenever you like with the code BOX NOW sends you, usually within 1–3 business days.",
+        `Store pickup (${address}): usually ready within 1–2 business days; we'll let you know.`,
+      ];
+  const costs = isEl
+    ? `Courier ${fee}${boxnow ? `, BOX NOW locker ${boxnow}` : ""}, παραλαβή από το κατάστημα δωρεάν. Για παραγγελίες από ${free} η αποστολή είναι δωρεάν. Η αντικαταβολή έχει επιπλέον χρέωση ${cod}. Το τελικό κόστος φαίνεται στο ταμείο πριν ολοκληρώσετε την παραγγελία.`
+    : `Courier ${fee}${boxnow ? `, BOX NOW locker ${boxnow}` : ""}, store pickup free. Orders from ${free} ship free. Cash on delivery adds ${cod}. The final cost is shown at checkout before you place your order.`;
+
   const doc = (isEl ? el : en)[slug];
   return {
     ...doc,
@@ -329,7 +352,9 @@ export async function getLegalDoc(slug: LegalSlug): Promise<LegalDoc> {
       ...section,
       body: section.body
         .replaceAll("{contact}", contact)
-        .replaceAll("{company}", company),
+        .replaceAll("{company}", company)
+        .replaceAll("{methods}", methods.filter(Boolean).join(" "))
+        .replaceAll("{costs}", costs),
     })),
   };
 }

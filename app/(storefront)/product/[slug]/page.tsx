@@ -13,7 +13,8 @@ import { ProductReel } from "@/features/products/components/product-reel";
 import { ProductTiktokVideos } from "@/features/products/components/product-tiktok-videos";
 import { ProductCard } from "@/features/products/components/product-card";
 import { ProductGrid } from "@/features/products/components/product-grid";
-import { absoluteUrl, STORE_NAME } from "@/lib/utils";
+import { absoluteUrl, formatPrice, STORE_NAME } from "@/lib/utils";
+import { interpolate } from "@/lib/i18n";
 import { JsonLd } from "@/components/json-ld";
 import {
   breadcrumbJsonLd,
@@ -193,7 +194,9 @@ export default async function ProductPage({ params }: Props) {
     },
     {
       title: dict.product.shippingReturns,
-      content: dict.product.shippingReturnsBody,
+      content: interpolate(dict.product.shippingReturnsBody, {
+        amount: formatPrice(storeSettings.freeShippingThreshold),
+      }),
     },
   ];
 

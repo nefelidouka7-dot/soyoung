@@ -390,7 +390,7 @@ export const en: Dictionary = {
     volume: "Volume",
     shippingReturns: "Shipping & returns",
     shippingReturnsBody:
-      "Free shipping on orders over €50. Returns accepted within 14 days of delivery.",
+      "Free shipping on orders from {amount}. Returns accepted within 14 days of delivery.",
     reviewsTitle: "Reviews",
     noReviews: "No reviews yet",
     verifiedPurchase: "Verified purchase",

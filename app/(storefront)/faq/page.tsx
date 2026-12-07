@@ -30,6 +30,8 @@ function greekFaqs(s: StoreSettings): Faq[] {
   const fee = formatPrice(s.standardShippingFee);
   const free = formatPrice(s.freeShippingThreshold);
   const cod = formatPrice(s.codFee);
+  // BOX NOW is offered only once its partner ID is set in Settings.
+  const boxnow = s.boxnow.partnerId ? formatPrice(s.boxnow.fee) : null;
   return [
     {
       q: "Τι είναι τα κορεάτικα καλλυντικά (K-beauty);",
@@ -47,21 +49,29 @@ function greekFaqs(s: StoreSettings): Faq[] {
     },
     {
       q: "Στέλνετε σε όλη την Ελλάδα;",
-      a: "Ναι. Το SoYoung είναι online κατάστημα κορεάτικων καλλυντικών και στέλνει με courier σε όλη την Ελλάδα. Για αποστολή σε άλλη χώρα της ΕΕ, επικοινώνησε μαζί μας.",
+      a: `Ναι. Το SoYoung είναι online κατάστημα κορεάτικων καλλυντικών και στέλνει με courier σε όλη την Ελλάδα${boxnow ? " ή σε BOX NOW locker της επιλογής σου" : ""}. Για αποστολή σε άλλη χώρα της ΕΕ, επικοινώνησε μαζί μας.`,
     },
     {
       q: "Πόσο κοστίζουν τα μεταφορικά;",
-      a: `Τα μεταφορικά είναι ${fee}. Για παραγγελίες από ${free} και πάνω η αποστολή είναι δωρεάν. Η παραλαβή από το κατάστημα στην ${s.pickup.city} είναι πάντα δωρεάν.`,
+      a: `Τα μεταφορικά είναι ${fee} με courier${boxnow ? ` και ${boxnow} με BOX NOW locker` : ""}. Για παραγγελίες από ${free} και πάνω η αποστολή είναι δωρεάν. Η παραλαβή από το κατάστημα στην ${s.pickup.city} είναι πάντα δωρεάν.`,
     },
     {
       q: "Σε πόσες μέρες θα παραλάβω την παραγγελία μου;",
-      a: "Ο συνήθης χρόνος παράδοσης είναι 2–5 εργάσιμες ημέρες εντός Ελλάδας από την επιβεβαίωση της παραγγελίας.",
+      a: `Με courier ο συνήθης χρόνος παράδοσης είναι 2–5 εργάσιμες ημέρες εντός Ελλάδας από την επιβεβαίωση της παραγγελίας${boxnow ? ", και με BOX NOW locker 1–3 εργάσιμες" : ""}.`,
       link: { href: "/shipping", label: "Πολιτική αποστολών" },
     },
     {
       q: "Πώς μπορώ να πληρώσω;",
-      a: `Με χρεωστική ή πιστωτική κάρτα μέσω της ασφαλούς πλατφόρμας πληρωμών Viva.com, ή με αντικαταβολή (επιβάρυνση ${cod}) για αποστολές με courier.`,
+      a: `Με χρεωστική ή πιστωτική κάρτα μέσω της ασφαλούς πλατφόρμας πληρωμών Viva.com, ή με αντικαταβολή (επιβάρυνση ${cod}) για αποστολές με courier${boxnow ? " ή BOX NOW" : ""}.`,
     },
+    ...(boxnow
+      ? [
+          {
+            q: "Μπορώ να παραλάβω από BOX NOW locker;",
+            a: `Ναι. Στο ταμείο διάλεξε «BOX NOW locker» και βρες στον χάρτη το locker που σε βολεύει, με αναζήτηση ή με «Κοντά μου». Όταν το δέμα φτάσει, το BOX NOW σού στέλνει μήνυμα με τον κωδικό για να ανοίξεις το locker, όποια ώρα θέλεις. Κοστίζει ${boxnow}, δωρεάν για παραγγελίες από ${free}.`,
+          },
+        ]
+      : []),
     {
       q: `Έχετε φυσικό κατάστημα; Μπορώ να παραλάβω από την ${s.pickup.city};`,
       a: `Ναι. Το κατάστημά μας βρίσκεται στην ${s.pickup.city} (${s.pickup.line1}, ${s.pickup.postalCode}). Μπορείς να επιλέξεις «Παραλαβή από το κατάστημα» στο ταμείο, χωρίς μεταφορικά, ή να μας επισκεφθείς για συμβουλή στη ρουτίνα σου. Τηλέφωνο: ${s.pickup.phone}.`,
@@ -79,6 +89,7 @@ function englishFaqs(s: StoreSettings): Faq[] {
   const fee = formatPrice(s.standardShippingFee);
   const free = formatPrice(s.freeShippingThreshold);
   const cod = formatPrice(s.codFee);
+  const boxnow = s.boxnow.partnerId ? formatPrice(s.boxnow.fee) : null;
   return [
     {
       q: "What is K-beauty?",
@@ -91,20 +102,28 @@ function englishFaqs(s: StoreSettings): Faq[] {
     },
     {
       q: "Do you ship across Greece?",
-      a: "Yes. SoYoung ships by courier across Greece. For delivery to another EU country, contact us.",
+      a: `Yes. SoYoung ships by courier across Greece${boxnow ? ", or to a BOX NOW locker of your choice" : ""}. For delivery to another EU country, contact us.`,
     },
     {
       q: "How much is shipping?",
-      a: `Shipping is ${fee}, and free on orders from ${free}. Store pickup in ${s.pickup.city} is always free.`,
+      a: `Shipping is ${fee} by courier${boxnow ? ` and ${boxnow} to a BOX NOW locker` : ""}, and free on orders from ${free}. Store pickup in ${s.pickup.city} is always free.`,
     },
     {
       q: "How long does delivery take?",
-      a: "Usually 2–5 business days within Greece after your order is confirmed.",
+      a: `By courier, usually 2–5 business days within Greece after your order is confirmed${boxnow ? "; to a BOX NOW locker, 1–3 business days" : ""}.`,
     },
     {
       q: "How can I pay?",
-      a: `By debit or credit card through Viva.com, or cash on delivery (${cod} fee) for courier orders.`,
+      a: `By debit or credit card through Viva.com, or cash on delivery (${cod} fee) for courier${boxnow ? " or BOX NOW" : ""} orders.`,
     },
+    ...(boxnow
+      ? [
+          {
+            q: "Can I collect from a BOX NOW locker?",
+            a: `Yes. At checkout choose “BOX NOW locker” and find a convenient locker on the map, by search or “Near me”. When your parcel arrives, BOX NOW messages you the code to open the locker whenever you like. It costs ${boxnow}, free on orders from ${free}.`,
+          },
+        ]
+      : []),
     {
       q: `Do you have a store in ${s.pickup.city}?`,
       a: `Yes, at ${s.pickup.line1}, ${s.pickup.postalCode} ${s.pickup.city}. Choose store pickup at checkout, or visit us for routine advice. Phone: ${s.pickup.phone}.`,
