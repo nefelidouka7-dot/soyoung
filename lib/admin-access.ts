@@ -9,6 +9,7 @@ export const OWNER_ROLES: Role[] = ["ADMIN", "SUPER_ADMIN"];
 
 const RESTRICTED_PATHS: Array<[prefix: string, roles: Role[]]> = [
   ["/admin/settings", OWNER_ROLES],
+  ["/admin/activity", OWNER_ROLES],
   ["/admin/orders", OPERATIONS_ROLES],
   ["/admin/customers", OPERATIONS_ROLES],
   ["/admin/discounts", OPERATIONS_ROLES],

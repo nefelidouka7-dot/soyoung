@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/db/prisma";
 import { requireAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/admin-activity";
 import { MAX_PRODUCT_IMAGE_BYTES } from "@/lib/media-limits";
 import { sanitizePublicHref } from "@/lib/safe-href";
 import { storage } from "@/lib/storage";
@@ -150,7 +151,7 @@ export async function createHeroSlide(
   _prev: HeroActionState,
   formData: FormData
 ): Promise<HeroActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const image = await resolveImageUrl(formData);
   if ("error" in image) return { error: image.error };
 
@@ -163,7 +164,14 @@ export async function createHeroSlide(
   const next = toSlideData(parsed.data);
   if ("error" in next) return { error: next.error };
 
-  await prisma.heroSlide.create({ data: next.data });
+  const slide = await prisma.heroSlide.create({ data: next.data });
+  await logActivity(session, {
+    action: "create",
+    entity: "hero",
+    entityId: slide.id,
+    label: slide.headlineEl,
+    summary: "Πρόσθεσε slide στην αρχική",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
@@ -175,7 +183,7 @@ export async function updateHeroSlide(
   _prev: HeroActionState,
   formData: FormData
 ): Promise<HeroActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const existing = await prisma.heroSlide.findUnique({ where: { id } });
   if (!existing) return { error: "Το slide δεν βρέθηκε." };
 
@@ -191,7 +199,14 @@ export async function updateHeroSlide(
   const next = toSlideData(parsed.data);
   if ("error" in next) return { error: next.error };
 
-  await prisma.heroSlide.update({ where: { id }, data: next.data });
+  const slide = await prisma.heroSlide.update({ where: { id }, data: next.data });
+  await logActivity(session, {
+    action: "update",
+    entity: "hero",
+    entityId: id,
+    label: slide.headlineEl,
+    summary: "Επεξεργάστηκε slide της αρχικής",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
@@ -200,16 +215,30 @@ export async function updateHeroSlide(
 }
 
 export async function toggleHeroSlide(id: string, active: boolean) {
-  await requireAdmin();
-  await prisma.heroSlide.update({ where: { id }, data: { active } });
+  const session = await requireAdmin();
+  const slide = await prisma.heroSlide.update({ where: { id }, data: { active } });
+  await logActivity(session, {
+    action: "toggle",
+    entity: "hero",
+    entityId: id,
+    label: slide.headlineEl,
+    summary: active ? "Εμφάνισε slide της αρχικής" : "Έκρυψε slide της αρχικής",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
 }
 
 export async function deleteHeroSlide(id: string) {
-  await requireAdmin();
-  await prisma.heroSlide.delete({ where: { id } });
+  const session = await requireAdmin();
+  const slide = await prisma.heroSlide.delete({ where: { id } });
+  await logActivity(session, {
+    action: "delete",
+    entity: "hero",
+    entityId: id,
+    label: slide.headlineEl,
+    summary: "Διέγραψε slide της αρχικής",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/");
   revalidatePath("/admin/hero");
@@ -220,7 +249,7 @@ export async function saveHeroCarouselSettings(
   _prev: HeroActionState,
   formData: FormData
 ): Promise<HeroActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const autoplay =
     formData.get("autoplay") === "on" || formData.get("autoplay") === "true";
   const interval = Number(formData.get("intervalSeconds"));
@@ -237,6 +266,14 @@ export async function saveHeroCarouselSettings(
     where: { key: HERO_CAROUSEL_SETTING_KEY },
     create: { key: HERO_CAROUSEL_SETTING_KEY, value },
     update: { value },
+  });
+  await logActivity(session, {
+    action: "update",
+    entity: "hero",
+    label: "Ρυθμίσεις carousel",
+    summary: autoplay
+      ? `Άλλαξε το carousel: αυτόματη εναλλαγή κάθε ${value.intervalSeconds}δ`
+      : "Άλλαξε το carousel: χωρίς αυτόματη εναλλαγή",
   });
 
   updateTag(STOREFRONT_TAG);

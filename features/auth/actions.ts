@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/db/prisma";
 import { signIn, signOut } from "@/lib/auth";
+import { logActivity } from "@/lib/admin-activity";
 import { AuthError } from "next-auth";
 import { sendPasswordResetEmail } from "@/emails/send";
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
@@ -154,9 +155,14 @@ export async function loginAction(
   // not on the customer account page.
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { role: true },
+    select: { id: true, name: true, email: true, role: true },
   });
   if (user && ADMIN_ROLES.includes(user.role)) {
+    await logActivity(user, {
+      action: "login",
+      entity: "auth",
+      summary: "Συνδέθηκε στο admin",
+    });
     redirect(callbackUrl.startsWith("/admin") ? callbackUrl : "/admin");
   }
 

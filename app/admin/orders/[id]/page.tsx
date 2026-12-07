@@ -46,6 +46,15 @@ export default async function AdminOrderDetailPage({
   });
   if (!order) notFound();
 
+  // Who changed the status: the activity log entry written with each change.
+  const activity = await prisma.adminActivity.findMany({
+    where: { entity: "order", entityId: order.id, action: "status" },
+    select: { actorName: true, createdAt: true },
+  });
+  const changedBy = (at: Date) =>
+    activity.find((a) => Math.abs(a.createdAt.getTime() - at.getTime()) < 15_000)
+      ?.actorName;
+
   const updateWithId = updateOrderStatus.bind(null, order.id);
   const isFinal = order.status === "CANCELLED" || order.status === "REFUNDED";
 
@@ -136,6 +145,7 @@ export default async function AdminOrderDetailPage({
                     ) : null}
                     <p className="text-xs text-ink-muted">
                       {formatAdminDate(t.createdAt)}
+                      {changedBy(t.createdAt) ? ` · από ${changedBy(t.createdAt)}` : ""}
                     </p>
                   </div>
                 </li>

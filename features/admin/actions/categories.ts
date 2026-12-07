@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 import { requireAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/admin-activity";
 import { slugify } from "@/lib/utils";
 
 const categorySchema = z.object({
@@ -84,7 +85,7 @@ export async function createCategory(
   _prev: CategoryActionState,
   formData: FormData
 ): Promise<CategoryActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseCategory(formData);
   if (!parsed.success) return { error: "Έλεγξε τα πεδία της κατηγορίας." };
 
@@ -109,7 +110,14 @@ export async function createCategory(
   }
 
   try {
-    await prisma.category.create({ data });
+    const category = await prisma.category.create({ data });
+    await logActivity(session, {
+      action: "create",
+      entity: "category",
+      entityId: category.id,
+      label: category.name,
+      summary: "Δημιούργησε την κατηγορία",
+    });
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -128,7 +136,7 @@ export async function updateCategory(
   _prev: CategoryActionState,
   formData: FormData
 ): Promise<CategoryActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseCategory(formData);
   if (!parsed.success) return { error: "Έλεγξε τα πεδία της κατηγορίας." };
 
@@ -144,7 +152,14 @@ export async function updateCategory(
   }
 
   try {
-    await prisma.category.update({ where: { id }, data });
+    const category = await prisma.category.update({ where: { id }, data });
+    await logActivity(session, {
+      action: "update",
+      entity: "category",
+      entityId: id,
+      label: category.name,
+      summary: "Επεξεργάστηκε την κατηγορία",
+    });
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -161,7 +176,7 @@ export async function updateCategory(
 export async function deleteCategory(
   id: string
 ): Promise<{ error?: string } | void> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const [products, children] = await Promise.all([
     prisma.product.count({ where: { categoryId: id } }),
     prisma.category.count({ where: { parentId: id } }),
@@ -176,13 +191,27 @@ export async function deleteCategory(
       error: `Έχει ${children} υποκατηγορί${children === 1 ? "α" : "ες"} — διέγραψέ τες ή μετακίνησέ τες πρώτα.`,
     };
   }
-  await prisma.category.delete({ where: { id } });
+  const category = await prisma.category.delete({ where: { id } });
+  await logActivity(session, {
+    action: "delete",
+    entity: "category",
+    entityId: id,
+    label: category.name,
+    summary: "Διέγραψε την κατηγορία",
+  });
   revalidateCategories();
 }
 
 export async function toggleCategory(id: string, active: boolean) {
-  await requireAdmin();
-  await prisma.category.update({ where: { id }, data: { active } });
+  const session = await requireAdmin();
+  const category = await prisma.category.update({ where: { id }, data: { active } });
+  await logActivity(session, {
+    action: "toggle",
+    entity: "category",
+    entityId: id,
+    label: category.name,
+    summary: active ? "Εμφάνισε την κατηγορία" : "Έκρυψε την κατηγορία",
+  });
   revalidateCategories();
 }
 
@@ -191,7 +220,7 @@ export async function reorderCategories(
   parentId: string | null,
   orderedIds: string[]
 ): Promise<{ error?: string } | void> {
-  await requireAdmin();
+  const session = await requireAdmin();
   if (orderedIds.length === 0) return;
 
   const siblings = await prisma.category.findMany({
@@ -215,6 +244,16 @@ export async function reorderCategories(
       })
     )
   );
+  const parent = parentId
+    ? await prisma.category.findUnique({ where: { id: parentId }, select: { name: true } })
+    : null;
+  await logActivity(session, {
+    action: "reorder",
+    entity: "category",
+    entityId: parentId,
+    label: parent?.name ?? "Κύριες κατηγορίες",
+    summary: "Άλλαξε τη σειρά των κατηγοριών",
+  });
 
   revalidateCategories();
 }
@@ -224,7 +263,7 @@ export async function reparentCategory(
   id: string,
   newParentId: string | null
 ): Promise<{ error?: string } | void> {
-  await requireAdmin();
+  const session = await requireAdmin();
   if (newParentId === id) {
     return { error: "Μια κατηγορία δεν μπορεί να είναι γονική του εαυτού της." };
   }
@@ -239,12 +278,22 @@ export async function reparentCategory(
     _max: { sortOrder: true },
   });
 
-  await prisma.category.update({
+  const moved = await prisma.category.update({
     where: { id },
     data: {
       parentId: newParentId,
       sortOrder: (max._max.sortOrder ?? -1) + 1,
     },
+    select: { name: true, parent: { select: { name: true } } },
+  });
+  await logActivity(session, {
+    action: "move",
+    entity: "category",
+    entityId: id,
+    label: moved.name,
+    summary: moved.parent
+      ? `Μετέφερε την κατηγορία κάτω από «${moved.parent.name}»`
+      : "Έκανε την κατηγορία κύρια",
   });
 
   revalidateCategories();

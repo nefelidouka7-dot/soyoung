@@ -7,6 +7,14 @@ import { z } from "zod";
 import { Prisma, ProductStatus, VariantType } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 import { requireAdmin } from "@/lib/admin";
+import {
+  diffFields,
+  euro,
+  logActivity,
+  PRODUCT_STATUS_LABEL,
+  showValue,
+  type ActivityChange,
+} from "@/lib/admin-activity";
 import { sanitizePublicHref } from "@/lib/safe-href";
 import { slugify } from "@/lib/utils";
 import { storage } from "@/lib/storage";
@@ -342,11 +350,122 @@ function editedStock(current: number, submitted: number, baseline: number | null
   return Math.max(0, current + (submitted - baseline));
 }
 
+type ProductSnapshot = {
+  name: string;
+  sku: string | null;
+  gtin: string | null;
+  price: number;
+  compareAtPrice: number | null;
+  cost: number | null;
+  stock: number;
+  status: string;
+  featured: boolean;
+  bestSeller: boolean;
+  brandId: string;
+  categoryId: string;
+  slug: string;
+  shortDescription: string | null;
+  description: string | null;
+  ingredients: string | null;
+  howToUse: string | null;
+  descriptionEn: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  videoUrl: string | null;
+  tiktok: string;
+  images: string;
+};
+
+const MONEY_FIELDS = new Set(["price", "compareAtPrice", "cost"]);
+/** Long texts: only "it changed" is recorded, not the before/after text. */
+const TEXT_FIELDS = new Set([
+  "shortDescription",
+  "description",
+  "ingredients",
+  "howToUse",
+  "descriptionEn",
+  "seoTitle",
+  "seoDescription",
+  "videoUrl",
+  "tiktok",
+  "images",
+]);
+
+async function productChanges(
+  before: ProductSnapshot,
+  after: ProductSnapshot
+): Promise<ActivityChange[]> {
+  const changes = diffFields(
+    before,
+    after,
+    {
+      name: "Όνομα",
+      price: "Τιμή",
+      compareAtPrice: "Αρχική τιμή",
+      cost: "Κόστος",
+      stock: "Απόθεμα",
+      status: "Κατάσταση",
+      sku: "SKU",
+      gtin: "Barcode",
+      slug: "Slug",
+      featured: "Προτεινόμενο",
+      bestSeller: "Best seller",
+      brandId: "Brand",
+      categoryId: "Κατηγορία",
+      shortDescription: "Σύντομη περιγραφή",
+      description: "Περιγραφή",
+      ingredients: "Συστατικά",
+      howToUse: "Τρόπος χρήσης",
+      descriptionEn: "Αγγλικά κείμενα",
+      seoTitle: "SEO τίτλος",
+      seoDescription: "SEO περιγραφή",
+      videoUrl: "Reel βίντεο",
+      tiktok: "Βίντεο TikTok",
+      images: "Φωτογραφίες",
+    },
+    (key, value) =>
+      TEXT_FIELDS.has(key)
+        ? ""
+        : MONEY_FIELDS.has(key)
+          ? euro(value)
+          : key === "status"
+            ? (PRODUCT_STATUS_LABEL[String(value)] ?? String(value))
+            : showValue(value)
+  );
+
+  // Brand and category are stored by id: show their names.
+  const brandChange = changes.find((c) => c.field === "Brand");
+  const categoryChange = changes.find((c) => c.field === "Κατηγορία");
+  if (brandChange || categoryChange) {
+    const [brands, categories] = await Promise.all([
+      brandChange
+        ? prisma.brand.findMany({
+            where: { id: { in: [before.brandId, after.brandId] } },
+            select: { id: true, name: true },
+          })
+        : [],
+      categoryChange
+        ? prisma.category.findMany({
+            where: { id: { in: [before.categoryId, after.categoryId] } },
+            select: { id: true, name: true },
+          })
+        : [],
+    ]);
+    const names = new Map([...brands, ...categories].map((r) => [r.id, r.name]));
+    for (const c of [brandChange, categoryChange]) {
+      if (!c) continue;
+      c.from = names.get(c.from) ?? c.from;
+      c.to = names.get(c.to) ?? c.to;
+    }
+  }
+  return changes;
+}
+
 export async function createProduct(
   _prev: ProductActionState,
   formData: FormData
 ): Promise<ProductActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseFormData(formData);
   if (!parsed.success) {
     return {
@@ -439,6 +558,13 @@ export async function createProduct(
     }
     throw e;
   }
+  await logActivity(session, {
+    action: "create",
+    entity: "product",
+    entityId: productId,
+    label: data.name,
+    summary: `Δημιούργησε το προϊόν (${PRODUCT_STATUS_LABEL[data.status] ?? data.status}, ${euro(Number(data.price))}, απόθεμα ${data.stock})`,
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/products");
   redirect(`/admin/products/${productId}`);
@@ -449,7 +575,7 @@ export async function updateProduct(
   _prev: ProductActionState,
   formData: FormData
 ): Promise<ProductActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseFormData(formData);
   if (!parsed.success) {
     return {
@@ -493,6 +619,7 @@ export async function updateProduct(
         { stock: number; publishedAt: Date | null }[]
       >`SELECT "stock", "publishedAt" FROM "Product" WHERE "id" = ${id} FOR UPDATE`;
       if (!current) return { error: "Το προϊόν δεν βρέθηκε." };
+      const old = await tx.product.findUniqueOrThrow({ where: { id } });
       const currentVariants = await tx.$queryRaw<{ id: string; stock: number }[]>`
         SELECT "id", "stock" FROM "ProductVariant" WHERE "productId" = ${id} FOR UPDATE`;
       const variantStock = new Map(currentVariants.map((v) => [v.id, v.stock]));
@@ -503,6 +630,11 @@ export async function updateProduct(
         select: { url: true, alt: true },
       });
       const altByUrl = new Map(oldImages.map((img) => [img.url, img.alt]));
+      const oldImageUrls = await tx.productImage.findMany({
+        where: { productId: id },
+        orderBy: { sortOrder: "asc" },
+        select: { url: true },
+      });
 
       await tx.productSkinType.deleteMany({ where: { productId: id } });
       await tx.productImage.deleteMany({ where: { productId: id } });
@@ -607,6 +739,62 @@ export async function updateProduct(
         },
       });
 
+      const snapshot = (p: {
+        name: string;
+        sku: string | null;
+        gtin: string | null;
+        price: Prisma.Decimal;
+        compareAtPrice: Prisma.Decimal | null;
+        cost: Prisma.Decimal | null;
+        status: string;
+        featured: boolean;
+        bestSeller: boolean;
+        brandId: string;
+        categoryId: string;
+        slug: string;
+        shortDescription: string | null;
+        description: string | null;
+        ingredients: string | null;
+        howToUse: string | null;
+        descriptionEn: string | null;
+        seoTitle: string | null;
+        seoDescription: string | null;
+      }) => ({
+        name: p.name,
+        sku: p.sku,
+        gtin: p.gtin,
+        price: Number(p.price),
+        compareAtPrice: p.compareAtPrice == null ? null : Number(p.compareAtPrice),
+        cost: p.cost == null ? null : Number(p.cost),
+        status: p.status,
+        featured: p.featured,
+        bestSeller: p.bestSeller,
+        brandId: p.brandId,
+        categoryId: p.categoryId,
+        slug: p.slug,
+        shortDescription: p.shortDescription,
+        description: p.description,
+        ingredients: p.ingredients,
+        howToUse: p.howToUse,
+        descriptionEn: p.descriptionEn,
+        seoTitle: p.seoTitle,
+        seoDescription: p.seoDescription,
+      });
+      const before: ProductSnapshot = {
+        ...snapshot(old),
+        stock: current.stock,
+        videoUrl: old.videoUrl,
+        tiktok: old.tiktokUrls.join(" "),
+        images: oldImageUrls.map((img) => img.url).join(" "),
+      };
+      const after: ProductSnapshot = {
+        ...snapshot(data),
+        stock,
+        videoUrl: videoUrl ?? null,
+        tiktok: tiktok.urls.join(" "),
+        images: imageUrls.join(" "),
+      };
+
       if (ledger.length > 0) {
         await tx.inventoryLedger.createMany({
           data: ledger.map((entry) => ({
@@ -618,9 +806,18 @@ export async function updateProduct(
           })),
         });
       }
-      return null;
+      return { before, after };
     });
-    if (result) return result;
+    if ("error" in result) return result;
+    const changes = await productChanges(result.before, result.after);
+    await logActivity(session, {
+      action: "update",
+      entity: "product",
+      entityId: id,
+      label: data.name,
+      summary: changes.length ? "Επεξεργάστηκε το προϊόν" : "Αποθήκευσε χωρίς αλλαγές το προϊόν",
+      changes,
+    });
     updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${id}`);
@@ -639,8 +836,15 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(id: string) {
-  await requireAdmin();
-  await prisma.product.delete({ where: { id } });
+  const session = await requireAdmin();
+  const product = await prisma.product.delete({ where: { id } });
+  await logActivity(session, {
+    action: "delete",
+    entity: "product",
+    entityId: id,
+    label: product.name,
+    summary: "Διέγραψε το προϊόν",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/products");
   redirect("/admin/products");
@@ -653,7 +857,7 @@ export type DuplicateProductResult =
 export async function duplicateProduct(
   id: string
 ): Promise<DuplicateProductResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const product = await prisma.product.findUnique({
     where: { id },
     include: { skinTypes: true, images: true, variants: true },
@@ -723,6 +927,13 @@ export async function duplicateProduct(
       },
     });
 
+    await logActivity(session, {
+      action: "duplicate",
+      entity: "product",
+      entityId: created.id,
+      label: created.name,
+      summary: `Έφτιαξε αντίγραφο του «${product.name}»`,
+    });
     updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${created.id}`);

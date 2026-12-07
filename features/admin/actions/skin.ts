@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 import { requireAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/admin-activity";
 import { slugify } from "@/lib/utils";
 
 const schema = z.object({
@@ -59,7 +60,7 @@ export async function saveSkinGuide(
   _prev: SkinGuideState,
   formData: FormData
 ): Promise<SkinGuideState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parse(formData);
   if (!parsed.success) return { error: "Συμπλήρωσε τίτλο στα ελληνικά και στα αγγλικά." };
 
@@ -97,20 +98,35 @@ export async function saveSkinGuide(
     throw e;
   }
 
+  await logActivity(session, {
+    action: id ? "update" : "create",
+    entity: "skin",
+    entityId: id,
+    label: data.nameEl,
+    summary: `${id ? "Επεξεργάστηκε" : "Δημιούργησε"} ${kind === "concern" ? "τον στόχο επιδερμίδας" : "τον τύπο δέρματος"}`,
+  });
   refresh();
   redirect("/admin/skin");
 }
 
 export async function deleteSkinGuide(kind: "concern" | "skin", id: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
+  let name: string;
   if (kind === "concern") {
     const used = await prisma.productConcern.count({ where: { concernId: id } });
     if (used > 0) throw new Error("Ο στόχος χρησιμοποιείται σε προϊόντα.");
-    await prisma.concern.delete({ where: { id } });
+    name = (await prisma.concern.delete({ where: { id } })).nameEl;
   } else {
     const used = await prisma.productSkinType.count({ where: { skinTypeId: id } });
     if (used > 0) throw new Error("Ο τύπος δέρματος χρησιμοποιείται σε προϊόντα.");
-    await prisma.skinType.delete({ where: { id } });
+    name = (await prisma.skinType.delete({ where: { id } })).nameEl;
   }
+  await logActivity(session, {
+    action: "delete",
+    entity: "skin",
+    entityId: id,
+    label: name,
+    summary: `Διέγραψε ${kind === "concern" ? "τον στόχο επιδερμίδας" : "τον τύπο δέρματος"}`,
+  });
   refresh();
 }

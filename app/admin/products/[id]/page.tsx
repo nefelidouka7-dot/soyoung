@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { prisma } from "@/db/prisma";
-import { requireAdmin, decimalToNumber } from "@/lib/admin";
+import { requireAdmin, decimalToNumber, OWNER_ROLES } from "@/lib/admin";
 import {
   AdminBreadcrumb,
   AdminPageHeader,
@@ -12,16 +12,18 @@ import {
   ProductForm,
   ProductDangerActions,
 } from "@/features/admin/components/product-form";
+import { ActivityFeed } from "@/features/admin/components/activity-feed";
 
 export default async function EditProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const { id } = await params;
+  const canSeeHistory = OWNER_ROLES.includes(session.user.role);
 
-  const [brands, categories, skinTypes, product] = await Promise.all([
+  const [brands, categories, skinTypes, product, history] = await Promise.all([
     prisma.brand.findMany({ orderBy: { name: "asc" } }),
     prisma.category.findMany({ orderBy: { name: "asc" } }),
     prisma.skinType.findMany({
@@ -36,6 +38,13 @@ export default async function EditProductPage({
         variants: { orderBy: { createdAt: "asc" } },
       },
     }),
+    canSeeHistory
+      ? prisma.adminActivity.findMany({
+          where: { entity: "product", entityId: id },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : [],
   ]);
 
   if (!product) notFound();
@@ -104,6 +113,28 @@ export default async function EditProductPage({
         skinTypes={skinTypes}
       />
       <ProductDangerActions productId={product.id} />
+      {canSeeHistory ? (
+        <section className="mt-10">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="text-[15px] font-semibold tracking-tight text-ink">
+              Ιστορικό αλλαγών
+            </h2>
+            <Link
+              href="/admin/activity?entity=product"
+              className="text-[13px] text-ink-muted hover:text-ink"
+            >
+              Όλο το ιστορικό
+            </Link>
+          </div>
+          {history.length ? (
+            <ActivityFeed entries={history} showEntity={false} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-ink/15 px-4 py-6 text-sm text-ink-muted">
+              Καμία αλλαγή δεν έχει καταγραφεί ακόμα για αυτό το προϊόν.
+            </p>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

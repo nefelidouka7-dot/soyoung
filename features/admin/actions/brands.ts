@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 import { sanitizeExternalHttpsUrl, sanitizePublicHref } from "@/lib/safe-href";
 import { requireAdmin } from "@/lib/admin";
+import { logActivity } from "@/lib/admin-activity";
 import { slugify } from "@/lib/utils";
 
 const brandSchema = z.object({
@@ -79,14 +80,21 @@ export async function createBrand(
   _prev: BrandActionState,
   formData: FormData
 ): Promise<BrandActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseBrand(formData);
   if (!parsed.success) return { error: "Έλεγξε τα πεδία του brand." };
   const urls = safeBrandUrls(parsed.data);
   if (!urls) return { error: "Μη έγκυρο URL (website: μόνο https://)." };
 
   try {
-    await prisma.brand.create({ data: toBrandData(parsed.data, urls) });
+    const brand = await prisma.brand.create({ data: toBrandData(parsed.data, urls) });
+    await logActivity(session, {
+      action: "create",
+      entity: "brand",
+      entityId: brand.id,
+      label: brand.name,
+      summary: "Δημιούργησε το brand",
+    });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return { error: "Υπάρχει ήδη brand με αυτό το slug." };
@@ -103,16 +111,23 @@ export async function updateBrand(
   _prev: BrandActionState,
   formData: FormData
 ): Promise<BrandActionState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = parseBrand(formData);
   if (!parsed.success) return { error: "Έλεγξε τα πεδία του brand." };
   const urls = safeBrandUrls(parsed.data);
   if (!urls) return { error: "Μη έγκυρο URL (website: μόνο https://)." };
 
   try {
-    await prisma.brand.update({
+    const brand = await prisma.brand.update({
       where: { id },
       data: toBrandData(parsed.data, urls),
+    });
+    await logActivity(session, {
+      action: "update",
+      entity: "brand",
+      entityId: id,
+      label: brand.name,
+      summary: "Επεξεργάστηκε το brand",
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -126,12 +141,19 @@ export async function updateBrand(
 }
 
 export async function deleteBrand(id: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const count = await prisma.product.count({ where: { brandId: id } });
   if (count > 0) {
     throw new Error("Δεν γίνεται διαγραφή brand που έχει προϊόντα.");
   }
-  await prisma.brand.delete({ where: { id } });
+  const brand = await prisma.brand.delete({ where: { id } });
+  await logActivity(session, {
+    action: "delete",
+    entity: "brand",
+    entityId: id,
+    label: brand.name,
+    summary: "Διέγραψε το brand",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/brands");
 }

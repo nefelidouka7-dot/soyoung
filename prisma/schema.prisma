@@ -97,6 +97,7 @@ model User {
   wishlist  Wishlist?
   orders    Order[]
   reviews   Review[]
+  adminActivity AdminActivity[]
 
   @@index([email])
   @@index([role])
@@ -651,4 +652,31 @@ model NewsletterSubscriber {
   updatedAt DateTime @updatedAt
 
   @@index([email])
+}
+
+/// Who did what in the admin panel ("Ιστορικό ενεργειών").
+model AdminActivity {
+  id        String   @id @default(cuid())
+  /// Null once the staff account is deleted; actorName keeps who it was.
+  userId    String?
+  actorName String
+  actorRole Role?
+  /// create | update | delete | status | toggle | stock | login | …
+  action    String
+  /// product | order | brand | category | skin | coupon | review | hero | settings
+  entity    String
+  entityId  String?
+  /// What it was about when it happened, e.g. the product name or order number.
+  label     String?
+  /// One sentence in Greek, shown as is.
+  summary   String
+  /// { changes: [{ field, from, to }] } for edits.
+  details   Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
 }

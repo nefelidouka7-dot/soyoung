@@ -15,30 +15,67 @@ import {
   getStoreSettings,
   saveStoreSettings,
 } from "@/server/repositories/store-settings.repository";
+import { diffFields, euro, logActivity } from "@/lib/admin-activity";
+
+async function reviewLabel(id: string) {
+  const r = await prisma.review.findUnique({
+    where: { id },
+    select: {
+      rating: true,
+      product: { select: { name: true } },
+      user: { select: { name: true, email: true } },
+    },
+  });
+  return r
+    ? `${r.product.name} · ${r.rating}★ από ${r.user.name ?? r.user.email}`
+    : null;
+}
 
 export async function approveReview(id: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
   await prisma.review.update({
     where: { id },
     data: { status: "APPROVED" satisfies ReviewStatus },
+  });
+  await logActivity(session, {
+    action: "approve",
+    entity: "review",
+    entityId: id,
+    label: await reviewLabel(id),
+    summary: "Ενέκρινε την αξιολόγηση",
   });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
 
 export async function hideReview(id: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
   await prisma.review.update({
     where: { id },
     data: { status: "HIDDEN" satisfies ReviewStatus },
+  });
+  await logActivity(session, {
+    action: "hide",
+    entity: "review",
+    entityId: id,
+    label: await reviewLabel(id),
+    summary: "Έκρυψε την αξιολόγηση",
   });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
 
 export async function deleteReview(id: string) {
-  await requireAdmin();
+  const session = await requireAdmin();
+  const label = await reviewLabel(id);
   await prisma.review.delete({ where: { id } });
+  await logActivity(session, {
+    action: "delete",
+    entity: "review",
+    entityId: id,
+    label,
+    summary: "Διέγραψε την αξιολόγηση",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/reviews");
 }
@@ -69,7 +106,7 @@ export async function createCoupon(
   _prev: CouponActionState,
   formData: FormData
 ): Promise<CouponActionState> {
-  await requireAdmin(OPERATIONS_ROLES);
+  const session = await requireAdmin(OPERATIONS_ROLES);
   const parsed = couponSchema.safeParse({
     code: formData.get("code"),
     type: formData.get("type"),
@@ -111,8 +148,9 @@ export async function createCoupon(
     return { error: "Η έναρξη πρέπει να είναι πριν από τη λήξη." };
   }
 
+  let couponId: string;
   try {
-    await prisma.coupon.create({
+    const coupon = await prisma.coupon.create({
       data: {
         code: code.trim().toUpperCase(),
         type,
@@ -127,6 +165,7 @@ export async function createCoupon(
         active: active !== false,
       },
     });
+    couponId = coupon.id;
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -138,21 +177,51 @@ export async function createCoupon(
     return { error: "Αποτυχία δημιουργίας coupon. Έλεγξε τα ποσά και δοκίμασε ξανά." };
   }
 
+  const couponCode = code.trim().toUpperCase();
+  await logActivity(session, {
+    action: "create",
+    entity: "coupon",
+    entityId: couponId,
+    label: couponCode,
+    summary: `Δημιούργησε το κουπόνι ${couponCode} (${type === "PERCENTAGE" ? `${value}%` : euro(value)})`,
+  });
+
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
   return { success: `Το coupon ${code.trim().toUpperCase()} δημιουργήθηκε.` };
 }
 
 export async function toggleCoupon(id: string, active: boolean) {
-  await requireAdmin(OPERATIONS_ROLES);
-  await prisma.coupon.update({ where: { id }, data: { active } });
+  const session = await requireAdmin(OPERATIONS_ROLES);
+  const coupon = await prisma.coupon.update({
+    where: { id },
+    data: { active },
+    select: { code: true },
+  });
+  await logActivity(session, {
+    action: "toggle",
+    entity: "coupon",
+    entityId: id,
+    label: coupon.code,
+    summary: active ? "Ενεργοποίησε το κουπόνι" : "Απενεργοποίησε το κουπόνι",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
 }
 
 export async function deleteCoupon(id: string) {
-  await requireAdmin(OPERATIONS_ROLES);
-  await prisma.coupon.delete({ where: { id } });
+  const session = await requireAdmin(OPERATIONS_ROLES);
+  const coupon = await prisma.coupon.delete({
+    where: { id },
+    select: { code: true },
+  });
+  await logActivity(session, {
+    action: "delete",
+    entity: "coupon",
+    entityId: id,
+    label: coupon.code,
+    summary: "Διέγραψε το κουπόνι",
+  });
   updateTag(STOREFRONT_TAG);
   revalidatePath("/admin/discounts");
 }
@@ -170,7 +239,7 @@ export async function adjustStock(
   _prev: StockActionState,
   formData: FormData
 ): Promise<StockActionState> {
-  await requireAdmin(OPERATIONS_ROLES);
+  const session = await requireAdmin(OPERATIONS_ROLES);
   const raw = String(formData.get("delta") ?? "").trim();
   const delta = Number(raw);
   if (!raw || !Number.isInteger(delta) || delta === 0) {
@@ -214,6 +283,7 @@ export async function adjustStock(
 
       const sign = appliedDelta > 0 ? "+" : "";
       return {
+        name: product.name,
         success: `${product.name}: ${previousStock} → ${next} (${sign}${appliedDelta})`,
         stock: next,
         previousStock,
@@ -225,10 +295,23 @@ export async function adjustStock(
       return result;
     }
 
+    const { name, ...state } = result;
+    const sign = state.appliedDelta > 0 ? "+" : "";
+    await logActivity(session, {
+      action: "stock",
+      entity: "product",
+      entityId: productId,
+      label: name,
+      summary: `Άλλαξε το απόθεμα ${sign}${state.appliedDelta}${note ? ` (σημείωση: ${note})` : ""}`,
+      changes: [
+        { field: "Απόθεμα", from: String(state.previousStock), to: String(state.stock) },
+      ],
+    });
+
     updateTag(STOREFRONT_TAG);
     revalidatePath("/admin/inventory");
     revalidatePath("/admin/products");
-    return result;
+    return state;
   } catch {
     return { error: "Κάτι πήγε στραβά. Δοκίμασε ξανά." };
   }
@@ -240,7 +323,7 @@ export async function saveStoreCommerceSettings(
   _prev: SettingActionState,
   formData: FormData
 ): Promise<SettingActionState> {
-  await requireAdmin(OWNER_ROLES);
+  const session = await requireAdmin(OWNER_ROLES);
 
   const freeShippingThreshold = Number(formData.get("freeShippingThreshold"));
   const standardShippingFee = Number(formData.get("standardShippingFee"));
@@ -290,6 +373,45 @@ export async function saveStoreCommerceSettings(
     codFee,
     pickup,
     business,
+  });
+
+  const flat = (s: typeof current) => ({
+    freeShippingThreshold: s.freeShippingThreshold,
+    standardShippingFee: s.standardShippingFee,
+    codFee: s.codFee,
+    pickup: [s.pickup.name, s.pickup.line1, s.pickup.line2, s.pickup.postalCode, s.pickup.city]
+      .filter(Boolean)
+      .join(", "),
+    pickupPhone: s.pickup.phone,
+    businessEmail: s.business.email,
+    legalName: s.business.legalName,
+    vatNumber: s.business.vatNumber,
+    taxOffice: s.business.taxOffice,
+    gemi: s.business.gemi,
+  });
+  const money = new Set(["freeShippingThreshold", "standardShippingFee", "codFee"]);
+  await logActivity(session, {
+    action: "update",
+    entity: "settings",
+    label: "Ρυθμίσεις καταστήματος",
+    summary: "Άλλαξε τις ρυθμίσεις καταστήματος",
+    changes: diffFields(
+      flat(current),
+      flat({ ...current, freeShippingThreshold, standardShippingFee, codFee, pickup, business }),
+      {
+        freeShippingThreshold: "Δωρεάν μεταφορικά από",
+        standardShippingFee: "Μεταφορικά",
+        codFee: "Χρέωση αντικαταβολής",
+        pickup: "Διεύθυνση παραλαβής",
+        pickupPhone: "Τηλέφωνο καταστήματος",
+        businessEmail: "Email επιχείρησης",
+        legalName: "Επωνυμία",
+        vatNumber: "ΑΦΜ",
+        taxOffice: "ΔΟΥ",
+        gemi: "ΓΕΜΗ",
+      },
+      (key, value) => (money.has(key) ? euro(value) : String(value ?? "") || "—")
+    ),
   });
 
   updateTag(STOREFRONT_TAG);
