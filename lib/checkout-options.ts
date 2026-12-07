@@ -1,4 +1,4 @@
-export const SHIPPING_METHODS = ["delivery", "pickup"] as const;
+export const SHIPPING_METHODS = ["delivery", "boxnow", "pickup"] as const;
 export type ShippingMethod = (typeof SHIPPING_METHODS)[number];
 
 export const PAYMENT_METHODS = ["card", "cod"] as const;
@@ -6,6 +6,8 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const STANDARD_SHIPPING_FEE = 4.9;
 export const COD_FEE = 2;
+/** Default BOX NOW locker fee until the shop sets its own in Settings. */
+export const BOXNOW_FEE = 2.9;
 
 /** Physical store used for pickup orders. */
 export const STORE_PICKUP = {
@@ -79,7 +81,7 @@ export function isPaymentMethod(value: unknown): value is PaymentMethod {
   );
 }
 
-/** COD only makes sense with courier delivery. */
+/** COD is paid to the courier or, with BOX NOW, by card at the locker. */
 export function paymentMethodsForShipping(
   shippingMethod: ShippingMethod
 ): PaymentMethod[] {
@@ -102,11 +104,29 @@ export function shippingFeeFor(
   shippingMethod: ShippingMethod,
   afterDiscount: number,
   freeThreshold: number,
-  standardFee: number = STANDARD_SHIPPING_FEE
+  standardFee: number = STANDARD_SHIPPING_FEE,
+  boxnowFee: number = BOXNOW_FEE
 ): number {
   if (shippingMethod === "pickup") return 0;
   if (afterDiscount >= freeThreshold) return 0;
-  return standardFee;
+  return shippingMethod === "boxnow" ? boxnowFee : standardFee;
+}
+
+/** A locker picked on the BOX NOW map. */
+export type BoxNowLocker = {
+  id: string;
+  name: string;
+  address: string;
+  postalCode: string;
+  /** Shown at checkout only; not stored with the order. */
+  image?: string | null;
+  note?: string | null;
+};
+
+/** BOX NOW sends "Street 1, City" style lines; the city is the part after the last comma. */
+export function boxnowLockerCity(locker: BoxNowLocker): string {
+  const parts = locker.address.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : "";
 }
 
 /** Most units of one product per order (enforced in the cart and on the server). */

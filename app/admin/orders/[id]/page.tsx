@@ -79,7 +79,11 @@ export default async function AdminOrderDetailPage({
           Payment: {order.paymentStatus}
         </StatusBadge>
         <StatusBadge tone="neutral">
-          {order.shippingMethod === "pickup" ? "Store pickup" : "Courier"}
+          {order.shippingMethod === "pickup"
+            ? "Store pickup"
+            : order.shippingMethod === "boxnow"
+              ? `BOX NOW locker${order.boxnowLockerId ? ` #${order.boxnowLockerId}` : ""}`
+              : "Courier"}
         </StatusBadge>
         {order.payment?.method ? (
           <StatusBadge tone="neutral">

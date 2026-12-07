@@ -121,6 +121,7 @@ export default async function CheckoutSuccessPage({
 
   const paymentMethod = order.payment?.method ?? "card";
   const isPickup = order.shippingMethod === "pickup";
+  const isBoxNow = order.shippingMethod === "boxnow";
   const orderNumber = order.orderNumber;
   const s = dict.checkout.success;
   const locale = await getLocale();
@@ -154,12 +155,16 @@ export default async function CheckoutSuccessPage({
       done: false,
     },
     {
-      title: isPickup ? s.stepPickup : s.stepShipping,
+      title: isPickup ? s.stepPickup : isBoxNow ? s.stepBoxnow : s.stepShipping,
       body: isPickup
         ? s.pickupNext
-        : paymentMethod === "cod"
-          ? s.codNext
-          : s.deliveryNext,
+        : isBoxNow
+          ? paymentMethod === "cod"
+            ? s.boxnowCodNext
+            : s.boxnowNext
+          : paymentMethod === "cod"
+            ? s.codNext
+            : s.deliveryNext,
       done: false,
     },
   ];
@@ -169,7 +174,13 @@ export default async function CheckoutSuccessPage({
         store.pickup.name,
         `${store.pickup.line1}, ${store.pickup.postalCode} ${store.pickup.city}`,
       ]
-    : [
+    : isBoxNow
+      ? [
+          order.shippingName,
+          order.shippingLine1,
+          [order.shippingLine2, order.shippingPostal].filter(Boolean).join(", "),
+        ].filter((l): l is string => Boolean(l && l.trim()))
+      : [
         order.shippingName,
         [order.shippingLine1, order.shippingLine2].filter(Boolean).join(", "),
         [order.shippingPostal, order.shippingCity].filter(Boolean).join(" "),
@@ -252,7 +263,11 @@ export default async function CheckoutSuccessPage({
           <section className={`${cardClass} grid gap-5 sm:grid-cols-2`}>
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                {isPickup ? dict.checkout.pickup : dict.checkout.delivery}
+                {isPickup
+                  ? dict.checkout.pickup
+                  : isBoxNow
+                    ? dict.checkout.boxnow
+                    : dict.checkout.delivery}
               </p>
               <div className="mt-2 space-y-0.5 text-sm leading-relaxed text-ink">
                 {deliveryLines.map((line) => (

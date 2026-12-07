@@ -496,3 +496,34 @@
   }
 }
 
+
+/* BOX NOW locker map (checkout): quiet, warm-grey basemap; only the coral
+   locker dots carry colour. */
+.boxnow-map .leaflet-tile-pane {
+  filter: grayscale(1) sepia(0.18) brightness(1.06) contrast(0.82);
+}
+.boxnow-map.leaflet-container {
+  font-family: inherit;
+  background: var(--oak-soft);
+}
+.boxnow-map .leaflet-control-zoom {
+  border: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px -10px rgba(28, 27, 26, 0.5);
+}
+.boxnow-map .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  color: var(--ink);
+  border-color: var(--oak);
+}
+.boxnow-map .leaflet-control-attribution {
+  background: rgba(250, 246, 240, 0.8);
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+.boxnow-map .leaflet-control-attribution a {
+  color: var(--ink-muted);
+}

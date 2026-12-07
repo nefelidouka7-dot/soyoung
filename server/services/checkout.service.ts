@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  boxnowLockerCity,
   shippingFeeFor,
+  type BoxNowLocker,
   type PaymentMethod,
   type ShippingMethod,
 } from "@/lib/checkout-options";
@@ -256,7 +258,8 @@ export async function computeCartTotals(
     shippingMethod,
     afterDiscount,
     store.freeShippingThreshold,
-    store.standardShippingFee
+    store.standardShippingFee,
+    store.boxnow.fee
   );
   const paymentFee = paymentMethod === "cod" ? store.codFee : 0;
   const total = roundMoney(
@@ -312,6 +315,8 @@ export async function createOrderFromCheckout(input: {
     country: string;
     phone?: string;
   };
+  /** Required when shippingMethod is "boxnow". */
+  boxnowLocker?: BoxNowLocker | null;
   paymentProviderId?: string | null;
   markPaid?: boolean;
   /** When false, order is created without decrementing stock (card pending Viva). */
@@ -326,8 +331,21 @@ export async function createOrderFromCheckout(input: {
   ]);
   const commitStock = input.commitStock ?? Boolean(input.markPaid);
 
-  const shipping =
-    input.shippingMethod === "pickup"
+  const locker = input.shippingMethod === "boxnow" ? input.boxnowLocker : null;
+  if (input.shippingMethod === "boxnow" && (!locker || !store.boxnow.partnerId)) {
+    throw new CheckoutError("Please choose a BOX NOW locker.");
+  }
+
+  const shipping = locker
+    ? {
+        ...input.shipping,
+        line1: `BOX NOW · ${locker.name}`,
+        line2: locker.address,
+        city: boxnowLockerCity(locker),
+        postalCode: locker.postalCode,
+        country: "GR",
+      }
+    : input.shippingMethod === "pickup"
       ? {
           ...input.shipping,
           line1: store.pickup.line1,
@@ -342,7 +360,11 @@ export async function createOrderFromCheckout(input: {
     input.paymentMethod === "card" ? "viva" : "offline";
 
     const fulfillmentLabel =
-    input.shippingMethod === "pickup" ? "Store pickup" : "Courier delivery";
+    input.shippingMethod === "pickup"
+      ? "Store pickup"
+      : locker
+        ? `BOX NOW locker #${locker.id}`
+        : "Courier delivery";
 
   const paymentLabel =
     input.paymentMethod === "cod" ? "Cash on delivery" : "Card payment";
@@ -463,6 +485,7 @@ export async function createOrderFromCheckout(input: {
           total: totals.total,
           couponCode: totals.coupon?.code ?? null,
           shippingMethod: input.shippingMethod,
+          boxnowLockerId: locker?.id ?? null,
           shippingName: `${shipping.firstName} ${shipping.lastName}`,
           shippingLine1: shipping.line1,
           shippingLine2: shipping.line2 || null,

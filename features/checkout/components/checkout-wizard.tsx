@@ -22,9 +22,11 @@ import {
   paymentMethodsForShipping,
   shippingFeeFor,
   STORE_PICKUP,
+  type BoxNowLocker,
   type PaymentMethod,
   type ShippingMethod,
 } from "@/lib/checkout-options";
+import { BoxNowPicker } from "@/features/checkout/components/boxnow-picker";
 import { formatPrice } from "@/lib/utils";
 import { useCommerceSettings } from "@/lib/commerce-settings";
 import { shakeFieldsById, guardRequiredForm } from "@/lib/field-shake";
@@ -115,7 +117,9 @@ export function CheckoutWizard({
     standardShippingFee,
     codFee,
     pickup,
+    boxnow,
   } = useCommerceSettings();
+  const boxnowEnabled = Boolean(boxnow.partnerId);
   const items = useCartStore((s) => s.items);
   const clear = useCartStore((s) => s.clear);
   const [step, setStep] = useState<Step>("bag");
@@ -133,6 +137,7 @@ export function CheckoutWizard({
   const [shippingMethod, setShippingMethod] =
     useState<ShippingMethod>("delivery");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
+  const [boxnowLocker, setBoxnowLocker] = useState<BoxNowLocker | null>(null);
   const [accountMode, setAccountMode] = useState<AccountMode>("guest");
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState<
@@ -221,7 +226,8 @@ export function CheckoutWizard({
         method,
         afterDiscount,
         freeShippingThreshold,
-        standardShippingFee
+        standardShippingFee,
+        boxnow.fee
       );
       const paymentFee = nextPayment === "cod" ? codFee : 0;
       return {
@@ -396,6 +402,10 @@ export function CheckoutWizard({
 
   async function goToPayment() {
     setError(null);
+    if (shippingMethod === "boxnow" && !boxnowLocker) {
+      setError(dict.checkout.boxnowPick);
+      return;
+    }
     const missing = missingAddressFields();
     if (missing.length > 0) {
       showMissingFields(missing);
@@ -411,6 +421,12 @@ export function CheckoutWizard({
     setError(null);
     const contactMissing = missingContactFields();
     const addressMissing = missingAddressFields();
+    if (shippingMethod === "boxnow" && !boxnowLocker) {
+      setPending(false);
+      goTo("delivery");
+      window.setTimeout(() => setError(dict.checkout.boxnowPick), 50);
+      return;
+    }
     const detailsError = validateDetails();
     if (detailsError) {
       setPending(false);
@@ -430,6 +446,7 @@ export function CheckoutWizard({
       couponCode: couponCode || undefined,
       shippingMethod,
       paymentMethod,
+      boxnowLocker: shippingMethod === "boxnow" ? boxnowLocker : null,
       items: items.map((i) => ({
         productId: i.productId,
         variantId: i.variantId,
@@ -476,7 +493,8 @@ export function CheckoutWizard({
     shippingMethod,
     clientSubtotal,
     freeShippingThreshold,
-    standardShippingFee
+    standardShippingFee,
+    boxnow.fee
   );
   const fallbackFee = paymentMethod === "cod" ? codFee : 0;
   const totals = serverTotals ?? {
@@ -497,16 +515,20 @@ export function CheckoutWizard({
     "delivery",
     afterDiscount,
     freeShippingThreshold,
-    standardShippingFee
+    standardShippingFee,
+    boxnow.fee
   );
   const courierPriceLabel =
     courierFee === 0 ? dict.checkout.free : formatPrice(standardShippingFee);
+  const boxnowPriceLabel =
+    courierFee === 0 || boxnow.fee === 0 ? dict.checkout.free : formatPrice(boxnow.fee);
 
   const resolvedShipping = shippingFeeFor(
     shippingMethod,
     afterDiscount,
     freeShippingThreshold,
-    standardShippingFee
+    standardShippingFee,
+    boxnow.fee
   );
   const shippingLabel =
     shippingMethod === "pickup"
@@ -518,7 +540,9 @@ export function CheckoutWizard({
   const deliveryTitle =
     shippingMethod === "pickup"
       ? dict.checkout.pickup
-      : dict.checkout.delivery;
+      : shippingMethod === "boxnow"
+        ? dict.checkout.boxnow
+        : dict.checkout.delivery;
 
   const paymentTitle =
     paymentMethod === "cod"
@@ -1096,8 +1120,43 @@ export function CheckoutWizard({
                       priceLabel={courierPriceLabel}
                       onSelect={() => selectShipping("delivery")}
                     />
+                    {boxnowEnabled ? (
+                      <MethodRow
+                        selected={shippingMethod === "boxnow"}
+                        title={dict.checkout.boxnow}
+                        description={`${dict.checkout.boxnowDesc} · ${dict.checkout.boxnowEta}`}
+                        priceLabel={boxnowPriceLabel}
+                        onSelect={() => selectShipping("boxnow")}
+                      />
+                    ) : null}
                   </div>
-                  {shippingMethod === "delivery" && remainingForFree > 0 ? (
+                  {shippingMethod === "boxnow" && boxnowEnabled ? (
+                    <BoxNowPicker
+                      locker={boxnowLocker}
+                      onSelect={(next) => {
+                        setBoxnowLocker(next);
+                        setError(null);
+                      }}
+                      labels={{
+                        choose: dict.checkout.boxnowChoose,
+                        change: dict.checkout.boxnowChange,
+                        selected: dict.checkout.boxnowSelected,
+                        map: {
+                          title: dict.checkout.boxnowMapTitle,
+                          search: dict.checkout.boxnowSearch,
+                          nearMe: dict.checkout.boxnowNearMe,
+                          select: dict.checkout.boxnowSelect,
+                          close: dict.checkout.boxnowClose,
+                          zoomHint: dict.checkout.boxnowZoomHint,
+                          noResults: dict.checkout.boxnowNoResults,
+                          loading: dict.checkout.boxnowLoading,
+                          loadError: dict.checkout.boxnowLoadError,
+                          retry: dict.checkout.boxnowRetry,
+                        },
+                      }}
+                    />
+                  ) : null}
+                  {shippingMethod !== "pickup" && remainingForFree > 0 ? (
                     <div className="mt-5 rounded-2xl bg-oak-soft/45 px-4 py-3.5">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="flex items-center gap-2 text-[13px] text-ink">
@@ -1127,7 +1186,7 @@ export function CheckoutWizard({
                       </p>
                     </div>
                   ) : null}
-                  {shippingMethod === "delivery" && remainingForFree === 0 ? (
+                  {shippingMethod !== "pickup" && remainingForFree === 0 ? (
                     <div className="mt-5 flex items-start gap-3 rounded-2xl bg-oak-soft/45 px-4 py-3.5">
                       <span
                         className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sage text-white"
@@ -1328,7 +1387,9 @@ export function CheckoutWizard({
                           label: deliveryTitle,
                           value: needsAddress
                             ? `${form.line1}${form.line2 ? `, ${form.line2}` : ""}, ${form.postalCode} ${form.city}`
-                            : `${pickup.line1}, ${pickup.postalCode} ${pickup.city}`,
+                            : shippingMethod === "boxnow" && boxnowLocker
+                              ? `${boxnowLocker.name}, ${boxnowLocker.address}`
+                              : `${pickup.line1}, ${pickup.postalCode} ${pickup.city}`,
                         },
                       ]
                     ).map((row) => (
@@ -1359,7 +1420,11 @@ export function CheckoutWizard({
                       <MethodRow
                         selected={paymentMethod === "cod"}
                         title={dict.checkout.cashOnDelivery}
-                        description={dict.checkout.cashOnDeliveryDesc}
+                        description={
+                          shippingMethod === "boxnow"
+                            ? dict.checkout.boxnowCodDesc
+                            : dict.checkout.cashOnDeliveryDesc
+                        }
                         priceLabel={`+${formatPrice(codFee)}`}
                         onSelect={() => setPaymentMethod("cod")}
                       />

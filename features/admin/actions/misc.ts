@@ -328,9 +328,14 @@ export async function saveStoreCommerceSettings(
   const freeShippingThreshold = Number(formData.get("freeShippingThreshold"));
   const standardShippingFee = Number(formData.get("standardShippingFee"));
   const codFee = Number(formData.get("codFee"));
+  const boxnowFee = Number(formData.get("boxnowFee"));
+  const boxnowPartnerId = String(formData.get("boxnowPartnerId") ?? "").trim();
+  if (boxnowPartnerId && !/^\d{1,12}$/.test(boxnowPartnerId)) {
+    return { error: "Το BOX NOW Partner ID είναι αριθμός (μόνο ψηφία)." };
+  }
 
   if (
-    ![freeShippingThreshold, standardShippingFee, codFee].every(
+    ![freeShippingThreshold, standardShippingFee, codFee, boxnowFee].every(
       (n) => Number.isFinite(n) && n >= 0
     )
   ) {
@@ -366,6 +371,7 @@ export async function saveStoreCommerceSettings(
 
   const current = await getStoreSettings();
 
+  const boxnow = { partnerId: boxnowPartnerId, fee: boxnowFee };
   await saveStoreSettings({
     ...current,
     freeShippingThreshold,
@@ -373,6 +379,7 @@ export async function saveStoreCommerceSettings(
     codFee,
     pickup,
     business,
+    boxnow,
   });
 
   const flat = (s: typeof current) => ({
@@ -383,13 +390,15 @@ export async function saveStoreCommerceSettings(
       .filter(Boolean)
       .join(", "),
     pickupPhone: s.pickup.phone,
+    boxnowPartnerId: s.boxnow.partnerId,
+    boxnowFee: s.boxnow.fee,
     businessEmail: s.business.email,
     legalName: s.business.legalName,
     vatNumber: s.business.vatNumber,
     taxOffice: s.business.taxOffice,
     gemi: s.business.gemi,
   });
-  const money = new Set(["freeShippingThreshold", "standardShippingFee", "codFee"]);
+  const money = new Set(["freeShippingThreshold", "standardShippingFee", "codFee", "boxnowFee"]);
   await logActivity(session, {
     action: "update",
     entity: "settings",
@@ -397,11 +406,13 @@ export async function saveStoreCommerceSettings(
     summary: "Άλλαξε τις ρυθμίσεις καταστήματος",
     changes: diffFields(
       flat(current),
-      flat({ ...current, freeShippingThreshold, standardShippingFee, codFee, pickup, business }),
+      flat({ ...current, freeShippingThreshold, standardShippingFee, codFee, pickup, business, boxnow }),
       {
         freeShippingThreshold: "Δωρεάν μεταφορικά από",
         standardShippingFee: "Μεταφορικά",
         codFee: "Χρέωση αντικαταβολής",
+        boxnowPartnerId: "BOX NOW Partner ID",
+        boxnowFee: "Κόστος BOX NOW",
         pickup: "Διεύθυνση παραλαβής",
         pickupPhone: "Τηλέφωνο καταστήματος",
         businessEmail: "Email επιχείρησης",

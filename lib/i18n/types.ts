@@ -113,6 +113,24 @@ export type Dictionary = {
     deliveryDesc: string;
     deliveryEta: string;
     pickup: string;
+    boxnow: string;
+    boxnowDesc: string;
+    boxnowEta: string;
+    boxnowChoose: string;
+    boxnowChange: string;
+    boxnowPick: string;
+    boxnowMapTitle: string;
+    boxnowSearch: string;
+    boxnowNearMe: string;
+    boxnowSelect: string;
+    boxnowClose: string;
+    boxnowZoomHint: string;
+    boxnowNoResults: string;
+    boxnowLoading: string;
+    boxnowLoadError: string;
+    boxnowRetry: string;
+    boxnowSelected: string;
+    boxnowCodDesc: string;
     pickupDesc: string;
     pickupReady: string;
     pickupHours: string;
@@ -226,6 +244,9 @@ export type Dictionary = {
       stepPreparingDesc: string;
       stepShipping: string;
       stepPickup: string;
+      stepBoxnow: string;
+      boxnowNext: string;
+      boxnowCodNext: string;
     };
   };
   common: {

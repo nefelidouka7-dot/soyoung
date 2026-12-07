@@ -42,6 +42,7 @@ export async function saveStoreSettings(
     codFee: next.codFee,
     pickup: next.pickup,
     business: next.business,
+    boxnow: next.boxnow,
   };
 
   await prisma.siteSetting.upsert({

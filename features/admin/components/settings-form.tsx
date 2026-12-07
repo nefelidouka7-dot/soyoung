@@ -98,6 +98,53 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       <section className="space-y-4 border-t border-oak/25 pt-6">
         <div>
           <h3 className="text-sm font-semibold tracking-tight text-ink">
+            BOX NOW lockers
+          </h3>
+          <p className="mt-1 text-sm text-ink-muted">
+            Ο πελάτης διαλέγει locker από τον χάρτη του BOX NOW στο checkout.
+            Η επιλογή εμφανίζεται μόνο όταν έχει συμπληρωθεί το Partner ID που
+            δίνει το BOX NOW με τη σύμβαση συνεργασίας.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Label htmlFor="boxnowPartnerId">BOX NOW Partner ID</Label>
+            <Input
+              id="boxnowPartnerId"
+              name="boxnowPartnerId"
+              inputMode="numeric"
+              placeholder="π.χ. 1234"
+              defaultValue={settings.boxnow.partnerId}
+              className={fieldClass}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              {settings.boxnow.partnerId
+                ? "Ενεργό: το BOX NOW εμφανίζεται στο checkout."
+                : "Κενό: το BOX NOW δεν εμφανίζεται στο checkout."}
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="boxnowFee">Κόστος BOX NOW (€)</Label>
+            <Input
+              id="boxnowFee"
+              name="boxnowFee"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              defaultValue={settings.boxnow.fee}
+              className={fieldClass}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Δωρεάν κι εδώ πάνω από το όριο δωρεάν αποστολής
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-oak/25 pt-6">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-ink">
             Κατάστημα παραλαβής
           </h3>
           <p className="mt-1 text-sm text-ink-muted">

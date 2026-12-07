@@ -55,6 +55,14 @@ const checkoutSchema = z.object({
   shippingMethod: z.enum(SHIPPING_METHODS),
   paymentMethod: z.enum(PAYMENT_METHODS),
   items: z.array(lineSchema).min(1).max(MAX_LINES),
+  boxnowLocker: z
+    .object({
+      id: z.string().trim().regex(/^[A-Za-z0-9-]{1,20}$/),
+      name: z.string().trim().min(1).max(120),
+      address: z.string().trim().min(1).max(200),
+      postalCode: z.string().trim().max(10),
+    })
+    .nullish(),
 });
 
 export async function validateCheckoutTotals(input: {
@@ -122,6 +130,10 @@ export async function placeOrderAction(raw: unknown) {
       ok: false as const,
       error: "Selected payment method is not available for this delivery option.",
     };
+  }
+
+  if (data.shippingMethod === "boxnow" && !data.boxnowLocker) {
+    return { ok: false as const, error: "Please choose a BOX NOW locker." };
   }
 
   if (data.shippingMethod === "delivery") {
@@ -196,6 +208,7 @@ export async function placeOrderAction(raw: unknown) {
       couponCode: data.couponCode,
       shippingMethod: data.shippingMethod,
       paymentMethod: data.paymentMethod,
+      boxnowLocker: data.boxnowLocker ?? null,
       shipping: {
         firstName: data.firstName,
         lastName: data.lastName,

@@ -2,6 +2,7 @@ import {
   COD_FEE,
   STANDARD_SHIPPING_FEE,
   STORE_PICKUP,
+  BOXNOW_FEE,
 } from "@/lib/checkout-options";
 import { FREE_SHIPPING_THRESHOLD, STORE_NAME } from "@/lib/utils";
 
@@ -30,6 +31,12 @@ export type StoreBusinessSettings = {
   gemi: string;
 };
 
+/** BOX NOW parcel lockers. Offered at checkout only once a partner ID is set. */
+export type StoreBoxNowSettings = {
+  partnerId: string;
+  fee: number;
+};
+
 export type StoreSettings = {
   name: string;
   currency: string;
@@ -38,6 +45,7 @@ export type StoreSettings = {
   codFee: number;
   pickup: StorePickupSettings;
   business: StoreBusinessSettings;
+  boxnow: StoreBoxNowSettings;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -62,6 +70,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     taxOffice: "",
     gemi: "",
   },
+  boxnow: {
+    partnerId: "",
+    fee: BOXNOW_FEE,
+  },
 };
 
 function positive(n: unknown, fallback: number) {
@@ -82,6 +94,10 @@ export function parseStoreSettings(value: unknown): StoreSettings {
   const pickupRaw =
     v.pickup && typeof v.pickup === "object" && !Array.isArray(v.pickup)
       ? (v.pickup as Record<string, unknown>)
+      : {};
+  const boxnowRaw =
+    v.boxnow && typeof v.boxnow === "object" && !Array.isArray(v.boxnow)
+      ? (v.boxnow as Record<string, unknown>)
       : {};
   const businessRaw =
     v.business && typeof v.business === "object" && !Array.isArray(v.business)
@@ -118,6 +134,13 @@ export function parseStoreSettings(value: unknown): StoreSettings {
       vatNumber: str(businessRaw.vatNumber, base.business.vatNumber),
       taxOffice: str(businessRaw.taxOffice, base.business.taxOffice),
       gemi: str(businessRaw.gemi, base.business.gemi),
+    },
+    boxnow: {
+      partnerId:
+        typeof boxnowRaw.partnerId === "string" || typeof boxnowRaw.partnerId === "number"
+          ? String(boxnowRaw.partnerId).trim()
+          : base.boxnow.partnerId,
+      fee: positive(boxnowRaw.fee, base.boxnow.fee),
     },
   };
 }

@@ -440,8 +440,10 @@ model Order {
   total           Decimal       @db.Decimal(10, 2)
   currency        String        @default("EUR")
   couponCode      String?
-  /** delivery | pickup */
+  /** delivery | boxnow | pickup */
   shippingMethod  String        @default("delivery")
+  /** BOX NOW locker the customer picked (shippingLine1/2 hold its name and address). */
+  boxnowLockerId  String?
   shippingName    String?
   shippingLine1   String?
   shippingLine2   String?
