@@ -90,7 +90,7 @@ const el: Record<LegalSlug, LegalDoc> = {
   },
   cookies: {
     title: "Πολιτική cookies",
-    updated: "Τελευταία ενημέρωση: Σεπτέμβριος 2026",
+    updated: "Τελευταία ενημέρωση: Δεκέμβριος 2026",
     sections: [
       {
         heading: "1. Τι είναι τα cookies",
@@ -102,7 +102,7 @@ const el: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: "3. Προαιρετικά cookies",
-        body: "Cookies ανάλυσης ή marketing ενεργοποιούνται μόνο αν πατήσετε «Αποδοχή». Με «Απόρριψη» παραμένουν μόνο τα απαραίτητα.",
+        body: "Αν πατήσετε «Αποδοχή», χρησιμοποιούμε το Google Analytics 4 (Google Ireland Ltd) για στατιστικά επισκεψιμότητας: σελίδες και προϊόντα που προβλήθηκαν, προσθήκες στο καλάθι και ολοκληρωμένες παραγγελίες. Τα cookies του (_ga, _ga_*) διατηρούνται έως 2 χρόνια. Δεν χρησιμοποιούμε cookies διαφήμισης. Με «Απόρριψη» το Google Analytics δεν φορτώνεται και παραμένουν μόνο τα απαραίτητα. Για να αλλάξετε την επιλογή σας, διαγράψτε τα cookies του ιστότοπου από τον browser σας.",
       },
       {
         heading: "4. Διαχείριση",
@@ -231,7 +231,7 @@ const en: Record<LegalSlug, LegalDoc> = {
   },
   cookies: {
     title: "Cookies policy",
-    updated: "Last updated: September 2026",
+    updated: "Last updated: December 2026",
     sections: [
       {
         heading: "1. What cookies are",
@@ -243,7 +243,7 @@ const en: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: "3. Optional cookies",
-        body: "Analytics or marketing cookies run only if you choose Accept. Reject keeps essential cookies only.",
+        body: "If you choose Accept, we use Google Analytics 4 (Google Ireland Ltd) for traffic statistics: pages and products viewed, items added to the bag and completed orders. Its cookies (_ga, _ga_*) last up to 2 years. We do not use advertising cookies. If you choose Reject, Google Analytics does not load and only essential cookies remain. To change your choice, clear this site's cookies in your browser.",
       },
       {
         heading: "4. Managing choices",

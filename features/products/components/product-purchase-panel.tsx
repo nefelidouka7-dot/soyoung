@@ -20,6 +20,7 @@ import { useCommerceSettings } from "@/lib/commerce-settings";
 import { MAX_QTY_PER_LINE } from "@/lib/checkout-options";
 import { Stars } from "@/features/reviews/components/stars";
 import { useCartStore } from "@/features/cart/store";
+import { trackItems } from "@/lib/analytics";
 import { useWishlistStore } from "@/features/wishlist/store";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { useUIStore } from "@/lib/ui-store";
@@ -69,6 +70,18 @@ export function ProductPurchasePanel({ product, rating }: Props) {
   const wishlisted = useWishlistStore((s) => s.has(product.id));
   const toggleWish = useWishlistStore((s) => s.toggle);
   const showWishlisted = wishlistHydrated && wishlisted;
+
+  useEffect(() => {
+    trackItems("view_item", [
+      {
+        item_id: product.id,
+        item_name: product.name,
+        item_brand: product.brand,
+        price: product.price,
+        quantity: 1,
+      },
+    ]);
+  }, [product.id, product.name, product.brand, product.price]);
 
   const variant = product.variants.find((v) => v.id === variantId);
   const price = variant?.price ?? product.price;

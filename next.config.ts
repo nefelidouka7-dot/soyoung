@@ -79,9 +79,10 @@ const nextConfig: NextConfig = {
             value: [
               "default-src 'self'",
               // React dev tooling needs eval; production builds don't.
+              // googletagmanager.com: Google Analytics, after cookie consent.
               process.env.NODE_ENV === "production"
-                ? "script-src 'self' 'unsafe-inline'"
-                : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+                ? "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
+                : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",

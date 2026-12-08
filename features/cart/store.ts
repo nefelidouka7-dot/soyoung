@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { MAX_QTY_PER_LINE } from "@/lib/checkout-options";
+import { trackItems, type AnalyticsItem } from "@/lib/analytics";
 
 export type CartLine = {
   productId: string;
@@ -44,6 +45,20 @@ function recompute(items: CartLine[]) {
   };
 }
 
+/** Cart lines as GA4 ecommerce items. */
+export function toAnalyticsItems(
+  lines: Array<Pick<CartLine, "productId" | "variantId" | "name" | "brand" | "variantName" | "price" | "quantity">>
+): AnalyticsItem[] {
+  return lines.map((l) => ({
+    item_id: l.variantId ?? l.productId,
+    item_name: l.name,
+    item_brand: l.brand,
+    ...(l.variantName ? { item_variant: l.variantName } : {}),
+    price: l.price,
+    quantity: l.quantity,
+  }));
+}
+
 function lineKey(productId: string, variantId?: string | null) {
   return `${productId}:${variantId ?? "default"}`;
 }
@@ -78,6 +93,7 @@ export const useCartStore = create<CartState>()(
           });
         }
         set(recompute(items));
+        trackItems("add_to_cart", toAnalyticsItems([{ ...item, quantity: qty }]));
       },
       removeItem: (productId, variantId) => {
         const items = get().items.filter(

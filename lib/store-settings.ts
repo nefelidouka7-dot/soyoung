@@ -5,6 +5,7 @@ import {
   BOXNOW_FEE,
 } from "@/lib/checkout-options";
 import { FREE_SHIPPING_THRESHOLD, STORE_NAME } from "@/lib/utils";
+import { GA_MEASUREMENT_ID_PATTERN } from "@/lib/analytics";
 
 export const STORE_SETTING_KEY = "store";
 
@@ -46,6 +47,8 @@ export type StoreSettings = {
   pickup: StorePickupSettings;
   business: StoreBusinessSettings;
   boxnow: StoreBoxNowSettings;
+  /** Google Analytics 4 measurement ID (G-…); empty means analytics is off. */
+  gaMeasurementId: string;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -74,6 +77,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     partnerId: "",
     fee: BOXNOW_FEE,
   },
+  gaMeasurementId: "",
 };
 
 function positive(n: unknown, fallback: number) {
@@ -142,5 +146,9 @@ export function parseStoreSettings(value: unknown): StoreSettings {
           : base.boxnow.partnerId,
       fee: positive(boxnowRaw.fee, base.boxnow.fee),
     },
+    gaMeasurementId:
+      typeof v.gaMeasurementId === "string" && GA_MEASUREMENT_ID_PATTERN.test(v.gaMeasurementId.trim())
+        ? v.gaMeasurementId.trim()
+        : base.gaMeasurementId,
   };
 }

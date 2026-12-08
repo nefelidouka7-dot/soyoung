@@ -12,7 +12,8 @@ import {
   ShoppingBag,
   Truck,
 } from "lucide-react";
-import { useCartStore } from "@/features/cart/store";
+import { toAnalyticsItems, useCartStore } from "@/features/cart/store";
+import { trackItems } from "@/lib/analytics";
 import {
   placeOrderAction,
   validateCheckoutTotals,
@@ -124,6 +125,13 @@ export function CheckoutWizard({
   const clear = useCartStore((s) => s.clear);
   const [step, setStep] = useState<Step>("bag");
   const topRef = useRef<HTMLDivElement>(null);
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    // Once per visit, as soon as the saved bag has loaded.
+    if (checkoutTracked.current || items.length === 0) return;
+    checkoutTracked.current = true;
+    trackItems("begin_checkout", toAnalyticsItems(items));
+  }, [items]);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);

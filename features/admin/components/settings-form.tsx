@@ -145,6 +145,38 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       <section className="space-y-4 border-t border-oak/25 pt-6">
         <div>
           <h3 className="text-sm font-semibold tracking-tight text-ink">
+            Google Analytics
+          </h3>
+          <p className="mt-1 text-sm text-ink-muted">
+            Μετρά επισκέψεις, προϊόντα που βλέπουν, καλάθια και αγορές. Φορτώνει
+            μόνο για επισκέπτες που πατούν «Αποδοχή» στα cookies. Το ID το βρίσκεις
+            στο Google Analytics: Διαχείριση → Ροές δεδομένων → η ροή του site.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Label htmlFor="gaMeasurementId">Measurement ID</Label>
+            <Input
+              id="gaMeasurementId"
+              name="gaMeasurementId"
+              placeholder="G-XXXXXXXXXX"
+              autoCapitalize="characters"
+              spellCheck={false}
+              defaultValue={settings.gaMeasurementId}
+              className={fieldClass}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              {settings.gaMeasurementId
+                ? "Ενεργό: το site στέλνει στοιχεία στο Google Analytics."
+                : "Κενό: το Google Analytics είναι κλειστό."}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-oak/25 pt-6">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-ink">
             Κατάστημα παραλαβής
           </h3>
           <p className="mt-1 text-sm text-ink-muted">

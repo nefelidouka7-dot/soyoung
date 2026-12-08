@@ -43,6 +43,7 @@ export async function saveStoreSettings(
     pickup: next.pickup,
     business: next.business,
     boxnow: next.boxnow,
+    gaMeasurementId: next.gaMeasurementId,
   };
 
   await prisma.siteSetting.upsert({

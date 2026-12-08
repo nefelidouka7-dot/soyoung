@@ -16,6 +16,7 @@ import {
   saveStoreSettings,
 } from "@/server/repositories/store-settings.repository";
 import { diffFields, euro, logActivity } from "@/lib/admin-activity";
+import { GA_MEASUREMENT_ID_PATTERN } from "@/lib/analytics";
 
 async function reviewLabel(id: string) {
   const r = await prisma.review.findUnique({
@@ -330,6 +331,12 @@ export async function saveStoreCommerceSettings(
   const codFee = Number(formData.get("codFee"));
   const boxnowFee = Number(formData.get("boxnowFee"));
   const boxnowPartnerId = String(formData.get("boxnowPartnerId") ?? "").trim();
+  const gaMeasurementId = String(formData.get("gaMeasurementId") ?? "").trim().toUpperCase();
+  if (gaMeasurementId && !GA_MEASUREMENT_ID_PATTERN.test(gaMeasurementId)) {
+    return {
+      error: "Το Measurement ID του Google Analytics μοιάζει με G-AB12CD34EF (ξεκινά με G-).",
+    };
+  }
   if (boxnowPartnerId && !/^\d{1,12}$/.test(boxnowPartnerId)) {
     return { error: "Το BOX NOW Partner ID είναι αριθμός (μόνο ψηφία)." };
   }
@@ -380,6 +387,7 @@ export async function saveStoreCommerceSettings(
     pickup,
     business,
     boxnow,
+    gaMeasurementId,
   });
 
   const flat = (s: typeof current) => ({
@@ -392,6 +400,7 @@ export async function saveStoreCommerceSettings(
     pickupPhone: s.pickup.phone,
     boxnowPartnerId: s.boxnow.partnerId,
     boxnowFee: s.boxnow.fee,
+    gaMeasurementId: s.gaMeasurementId,
     businessEmail: s.business.email,
     legalName: s.business.legalName,
     vatNumber: s.business.vatNumber,
@@ -406,13 +415,23 @@ export async function saveStoreCommerceSettings(
     summary: "Άλλαξε τις ρυθμίσεις καταστήματος",
     changes: diffFields(
       flat(current),
-      flat({ ...current, freeShippingThreshold, standardShippingFee, codFee, pickup, business, boxnow }),
+      flat({
+        ...current,
+        freeShippingThreshold,
+        standardShippingFee,
+        codFee,
+        pickup,
+        business,
+        boxnow,
+        gaMeasurementId,
+      }),
       {
         freeShippingThreshold: "Δωρεάν μεταφορικά από",
         standardShippingFee: "Μεταφορικά",
         codFee: "Χρέωση αντικαταβολής",
         boxnowPartnerId: "BOX NOW Partner ID",
         boxnowFee: "Κόστος BOX NOW",
+        gaMeasurementId: "Google Analytics ID",
         pickup: "Διεύθυνση παραλαβής",
         pickupPhone: "Τηλέφωνο καταστήματος",
         businessEmail: "Email επιχείρησης",

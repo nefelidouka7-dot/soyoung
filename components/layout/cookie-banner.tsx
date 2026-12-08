@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "@/lib/i18n/use-translation";
 
-const STORAGE_KEY = "soyoung-cookie-consent";
+import { COOKIE_CONSENT_EVENT, COOKIE_CONSENT_KEY as STORAGE_KEY } from "@/lib/analytics";
 
 type Consent = "accepted" | "rejected";
 
@@ -27,7 +27,7 @@ export function CookieBanner() {
     try {
       window.localStorage.setItem(STORAGE_KEY, value);
       window.dispatchEvent(
-        new CustomEvent("soyoung:cookie-consent", { detail: value })
+        new CustomEvent(COOKIE_CONSENT_EVENT, { detail: value })
       );
     } catch {
       /* ignore */

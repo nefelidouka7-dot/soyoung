@@ -15,6 +15,7 @@ import {
 } from "@/lib/payments";
 import { markOrderPaidByProviderId } from "@/server/services/checkout.service";
 import { sendOrderConfirmationEmail } from "@/emails/send";
+import { TrackPurchase } from "@/components/track-purchase";
 
 export async function generateMetadata(): Promise<Metadata> {
   const dict = await getServerDictionary();
@@ -190,6 +191,20 @@ export default async function CheckoutSuccessPage({
 
   return (
     <div className="container-page py-12 sm:py-16 lg:py-20">
+      <TrackPurchase
+        orderNumber={orderNumber}
+        value={total}
+        shipping={Number(order.shippingAmount)}
+        coupon={order.couponCode}
+        items={order.items.map((item) => ({
+          item_id: item.variantId ?? item.productId ?? item.sku ?? item.id,
+          item_name: item.productName,
+          ...(item.brandName ? { item_brand: item.brandName } : {}),
+          ...(item.variantName ? { item_variant: item.variantName } : {}),
+          price: Number(item.unitPrice),
+          quantity: item.quantity,
+        }))}
+      />
       <header className="mx-auto flex max-w-xl flex-col items-center text-center">
         <span className="relative inline-flex h-16 w-16 items-center justify-center">
           <span

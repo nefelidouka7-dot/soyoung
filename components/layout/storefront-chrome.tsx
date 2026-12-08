@@ -3,6 +3,7 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CookieBanner } from "@/components/layout/cookie-banner";
+import { GoogleAnalytics } from "@/components/layout/google-analytics";
 import { CartDrawer } from "@/features/cart/components/cart-drawer";
 import { SearchOverlay } from "@/features/search/components/search-overlay";
 import { CartHydration } from "@/features/cart/components/cart-hydration";
@@ -31,6 +32,7 @@ export function StorefrontChrome({
         <CartDrawer />
         <SearchOverlay />
         <CookieBanner />
+        <GoogleAnalytics />
       </div>
     </CommerceSettingsProvider>
   );
