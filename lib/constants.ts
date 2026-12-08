@@ -6,6 +6,10 @@ export const TIKTOK_HANDLE = "@soyoung.gr";
 export const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61585465629851";
 /** The page has no vanity username, so show the name instead of a /handle. */
 export const FACEBOOK_HANDLE = "SoYoung";
+/** The store's Google listing, where its reviews are (the home page links here). */
+export const GOOGLE_REVIEWS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("SoYoung Κοζάνη")}`;
+/** How many Google reviews the home page shows. */
+export const HOME_GOOGLE_REVIEWS = 6;
 
 export const brand = {
   colors: {

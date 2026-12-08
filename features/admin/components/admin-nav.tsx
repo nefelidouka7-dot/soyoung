@@ -16,6 +16,7 @@ import {
   Sparkles,
   Images,
   History,
+  MessageSquareQuote,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@prisma/client";
@@ -69,6 +70,7 @@ const groups: NavGroup[] = [
     links: [
       { href: "/admin/hero", label: "Slides αρχικής", icon: Images },
       { href: "/admin/reviews", label: "Αξιολογήσεις", icon: Star },
+      { href: "/admin/google-reviews", label: "Κριτικές Google", icon: MessageSquareQuote },
       { href: "/admin/settings", label: "Ρυθμίσεις", icon: Settings },
       { href: "/admin/activity", label: "Ιστορικό ενεργειών", icon: History },
     ],

@@ -193,8 +193,13 @@ const findProductBySlugCached = unstable_cache(
 /**
  * A product page's product, with Decimals as numbers. Cached across visitors
  * and deduplicated per request (generateMetadata and the page both use it).
+ * A cached "not found" is re-checked against the database, so a product that
+ * was missing a moment ago (imported, activated) never shows a 404 from cache.
  */
-export const findProductBySlug = cache((slug: string) => findProductBySlugCached(slug));
+export const findProductBySlug = cache(
+  async (slug: string) =>
+    (await findProductBySlugCached(slug)) ?? (await findProductBySlugUncached(slug))
+);
 
 export async function findBrandBySlug(slug: string) {
   return prisma.brand.findFirst({
@@ -216,32 +221,6 @@ export async function findFeaturedBrands(take = 8) {
     where: { active: true, featured: true },
     orderBy: { name: "asc" },
     take,
-  });
-}
-
-export async function findFeaturedReviews(take = 3) {
-  return prisma.review.findMany({
-    where: {
-      status: "APPROVED",
-      OR: [{ comment: { not: null } }, { title: { not: null } }],
-    },
-    orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
-    take,
-    include: {
-      product: {
-        select: {
-          name: true,
-          slug: true,
-          brand: { select: { name: true } },
-          images: {
-            orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
-            take: 1,
-            select: { url: true, alt: true },
-          },
-        },
-      },
-      user: { select: { name: true, firstName: true } },
-    },
   });
 }
 
@@ -320,4 +299,23 @@ export const getFilterFacets = unstable_cache(
 
 export async function updateProductStatus(id: string, status: ProductStatus) {
   return prisma.product.update({ where: { id }, data: { status } });
+}
+
+const findGoogleReviewsCached = unstable_cache(
+  async (take: number) =>
+    toPlain(
+      await prisma.googleReview.findMany({
+        where: { active: true },
+        orderBy: [{ reviewedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+        take,
+        select: { id: true, author: true, rating: true, text: true, reviewedAt: true },
+      })
+    ),
+  ["findGoogleReviews"],
+  STOREFRONT_CACHE
+);
+
+/** Google reviews the admin has added and left visible, newest first. */
+export async function findGoogleReviews(take = 6) {
+  return findGoogleReviewsCached(take);
 }

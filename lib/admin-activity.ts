@@ -10,6 +10,7 @@ export type ActivityEntity =
   | "skin"
   | "coupon"
   | "review"
+  | "googleReview"
   | "hero"
   | "inventory"
   | "settings"

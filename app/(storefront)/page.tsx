@@ -4,13 +4,13 @@ import { ArrowRight } from "lucide-react";
 import { ProductCard } from "@/features/products/components/product-card";
 import { ProductGrid } from "@/features/products/components/product-grid";
 import { KBeautyJourney } from "@/components/home/k-beauty-journey";
-import { RealReviews } from "@/components/home/real-reviews";
+import { GoogleReviews } from "@/components/home/google-reviews";
 import { FollowUs } from "@/components/home/follow-us";
 import { HomeHeroCarousel } from "@/components/home/home-hero-carousel";
 import {
   findProducts,
   findFeaturedBrands,
-  findFeaturedReviews,
+  findGoogleReviews,
   findSkinTypes,
 } from "@/server/repositories/product.repository";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@/server/repositories/hero.repository";
 import type { Metadata } from "next";
 import { formatPrice } from "@/lib/utils";
-import { brand } from "@/lib/constants";
+import { brand, HOME_GOOGLE_REVIEWS } from "@/lib/constants";
 import { JsonLd } from "@/components/json-ld";
 import { localStoreJsonLd, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
@@ -50,7 +50,7 @@ export default async function HomePage() {
   let soYoungChoice = bestSellers;
   let featuredBrands: Awaited<ReturnType<typeof findFeaturedBrands>> = [];
   let skinTypes: Awaited<ReturnType<typeof findSkinTypes>> = [];
-  let featuredReviews: Awaited<ReturnType<typeof findFeaturedReviews>> = [];
+  let googleReviews: Awaited<ReturnType<typeof findGoogleReviews>> = [];
   let heroSlides: HeroSlideView[] = [];
   let heroSettings = { autoplay: true, intervalSeconds: 6 };
 
@@ -61,7 +61,7 @@ export default async function HomePage() {
       soYoungChoice,
       featuredBrands,
       skinTypes,
-      featuredReviews,
+      googleReviews,
       heroSlides,
       heroSettings,
     ] = await Promise.all([
@@ -70,7 +70,7 @@ export default async function HomePage() {
       findProducts({ featured: true, pageSize: 8 }),
       findFeaturedBrands(6),
       findSkinTypes(),
-      findFeaturedReviews(3),
+      findGoogleReviews(HOME_GOOGLE_REVIEWS),
       findActiveHeroSlides(locale),
       getHeroCarouselSettings(),
     ]);
@@ -144,18 +144,6 @@ export default async function HomePage() {
     soYoungChoice.products.length > 0
       ? soYoungChoice.products
       : bestSellers.products;
-
-  const homeReviews = featuredReviews.map((review) => ({
-    id: review.id,
-    rating: review.rating,
-    title: review.title,
-    comment: review.comment,
-    brand: review.product.brand.name,
-    productName: review.product.name,
-    productSlug: review.product.slug,
-    productImage:
-      review.product.images[0]?.url ?? "/images/placeholder-product.svg",
-  }));
 
   return (
     <>
@@ -312,10 +300,12 @@ export default async function HomePage() {
         </ul>
       </section>
 
-      <RealReviews
+      <GoogleReviews
+        locale={locale}
         headline={dict.home.reviewsHeadline}
-        shopLabel={dict.home.reviewsShop}
-        reviews={homeReviews}
+        sourceLabel={dict.home.googleReviewSource}
+        allLabel={dict.home.googleReviewsAll}
+        reviews={googleReviews}
       />
 
       <HomeIntro

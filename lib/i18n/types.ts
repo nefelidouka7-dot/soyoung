@@ -309,7 +309,8 @@ export type Dictionary = {
     journeyNew: string;
     journeyChoice: string;
     reviewsHeadline: string;
-    reviewsShop: string;
+    googleReviewSource: string;
+    googleReviewsAll: string;
     followUsHeadline: string;
     followUsSubhead: string;
     followUsAction: string;

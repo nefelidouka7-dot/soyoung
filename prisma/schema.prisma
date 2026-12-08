@@ -682,3 +682,17 @@ model AdminActivity {
   @@index([userId, createdAt])
   @@index([entity, entityId])
 }
+
+/// Reviews copied from the store's Google Business profile, shown on the home page.
+model GoogleReview {
+  id         String    @id @default(cuid())
+  author     String
+  rating     Int
+  text       String    @db.Text
+  reviewedAt DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([active, reviewedAt])
+}

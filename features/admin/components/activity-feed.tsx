@@ -3,6 +3,7 @@ import {
   FolderTree,
   Images,
   LogIn,
+  MessageSquareQuote,
   Package,
   Settings,
   ShoppingBag,
@@ -25,6 +26,7 @@ export const ACTIVITY_ENTITIES: Record<string, { label: string; icon: LucideIcon
   skin: { label: "Στόχοι επιδερμίδας", icon: Sparkles },
   coupon: { label: "Κουπόνια", icon: TicketPercent },
   review: { label: "Αξιολογήσεις", icon: Star },
+  googleReview: { label: "Κριτικές Google", icon: MessageSquareQuote },
   hero: { label: "Slides αρχικής", icon: Images },
   settings: { label: "Ρυθμίσεις", icon: Settings },
   auth: { label: "Συνδέσεις", icon: LogIn },
@@ -72,6 +74,8 @@ function entityHref(entry: Entry): string | null {
       return "/admin/discounts";
     case "review":
       return "/admin/reviews";
+    case "googleReview":
+      return "/admin/google-reviews";
     case "settings":
       return "/admin/settings";
     default:
