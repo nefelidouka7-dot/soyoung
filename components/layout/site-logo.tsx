@@ -34,8 +34,9 @@ export function SiteLogo({
         width={width}
         height={height}
         sizes={`${width}px`}
-        className="h-auto w-auto"
-        style={{ width: "auto", height: "auto" }}
+        // Explicit width: images are served unoptimized (next.config.ts), so
+        // `width: auto` would render the 412px source at full size.
+        style={{ width: `${width}px`, height: "auto", maxWidth: "100%" }}
         priority={priority}
       />
     </Link>
