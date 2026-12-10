@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   images: {
+    // Serve images as-is from /public and R2 instead of through Vercel's
+    // Image Optimization, whose plan quota ran out: new images got
+    // 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED and showed as broken.
+    // Uploads are already small (median ~34KB), so little is lost.
+    unoptimized: true,
     remotePatterns: r2RemotePatterns(),
     dangerouslyAllowSVG: false,
     contentDispositionType: "inline",
