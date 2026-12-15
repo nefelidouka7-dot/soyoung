@@ -82,7 +82,12 @@ export async function findActiveHeroSlides(locale: Locale): Promise<HeroSlideVie
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
 
-  return slides.map((slide) => {
+  // A product slide whose product was archived or drafted would link to a 404.
+  const live = slides.filter(
+    (slide) => slide.type !== "PRODUCT" || slide.product?.status === "ACTIVE"
+  );
+
+  return live.map((slide) => {
     const product =
       slide.type === "PRODUCT" && slide.product && slide.product.status === "ACTIVE"
         ? slide.product

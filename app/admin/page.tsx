@@ -16,7 +16,8 @@ import {
 import { format, formatDistanceToNowStrict, startOfDay, subDays } from "date-fns";
 import type { OrderStatus } from "@prisma/client";
 import { prisma } from "@/db/prisma";
-import { requireAdmin, decimalToNumber } from "@/lib/admin";
+import { requireAdmin, decimalToNumber, OWNER_ROLES } from "@/lib/admin";
+import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 import { cn, formatPrice } from "@/lib/utils";
 import {
   AdminDelta,
@@ -255,10 +256,33 @@ export default async function AdminDashboardPage({
   const openTasks = tasks.reduce((s, t) => s + t.count, 0);
 
   const name = session.user.name?.split(" ")[0];
+  const { business } = await getStoreSettings();
+  const missingBusiness = [
+    !business.legalName && "επωνυμία",
+    !business.vatNumber && "ΑΦΜ",
+    !business.taxOffice && "ΔΟΥ",
+    !business.email && "email",
+  ].filter(Boolean);
+  const canEditSettings = OWNER_ROLES.includes(session.user.role);
   const rangeLabel = `τελευταίες ${range} ημέρες`;
 
   return (
     <div className="space-y-6">
+      {missingBusiness.length > 0 && canEditSettings ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-coral/30 bg-coral/[0.07] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink">
+            <span className="font-semibold">Λείπουν στοιχεία επιχείρησης:</span>{" "}
+            {missingBusiness.join(", ")}. Ο νόμος ζητά να φαίνονται στο shop και
+            οι πελάτες τα ελέγχουν πριν αγοράσουν.
+          </p>
+          <Link
+            href="/admin/settings"
+            className="shrink-0 rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-ink/85"
+          >
+            Συμπλήρωση
+          </Link>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
         <div>
           <p className="text-[13px] font-medium text-ink-muted">

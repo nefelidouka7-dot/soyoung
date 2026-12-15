@@ -11,4 +11,6 @@ export interface StorageAdapter {
     contentType: string
   ): Promise<StoredFile>;
   delete?(key: string): Promise<void>;
+  /** Store bytes under an exact key (used for an image and its card copy). */
+  put?(key: string, file: Buffer, contentType: string): Promise<StoredFile>;
 }

@@ -12,7 +12,17 @@ import { Button } from "@/components/ui/button";
 
 const fieldClass = "mt-1.5 h-10 border-oak/50 bg-white";
 
-export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
+export function StoreSettingsForm({
+  settings,
+  orderNotificationEmails,
+  orderNotificationFallback,
+}: {
+  settings: StoreSettings;
+  /** Addresses saved for new-order emails, comma-separated (may be empty). */
+  orderNotificationEmails: string;
+  /** Who gets them while the field is empty (the admin accounts). */
+  orderNotificationFallback: string;
+}) {
   const [state, action, pending] = useActionState<SettingActionState, FormData>(
     saveStoreCommerceSettings,
     {}
@@ -322,6 +332,38 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               className={fieldClass}
             />
           </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-oak/25 pt-6">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-ink">
+            Ειδοποιήσεις παραγγελιών
+          </h3>
+          <p className="mt-1 text-sm text-ink-muted">
+            Σε κάθε νέα παραγγελία στέλνεται email με τα στοιχεία της και
+            σύνδεσμο στο admin (για κάρτα, μόλις πληρωθεί).
+          </p>
+        </div>
+        <div>
+          <Label htmlFor="orderNotificationEmails">
+            Email για νέες παραγγελίες
+          </Label>
+          <Input
+            id="orderNotificationEmails"
+            name="orderNotificationEmails"
+            defaultValue={orderNotificationEmails}
+            placeholder="π.χ. orders@soyoung.gr, owner@gmail.com"
+            className={fieldClass}
+          />
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Έως 5, χωρισμένα με κόμμα.{" "}
+            {orderNotificationEmails
+              ? null
+              : orderNotificationFallback
+                ? `Όσο είναι κενό, πηγαίνουν στους λογαριασμούς admin: ${orderNotificationFallback}.`
+                : "Όσο είναι κενό, δεν στέλνεται ειδοποίηση."}
+          </p>
         </div>
       </section>
 

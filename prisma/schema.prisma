@@ -696,3 +696,29 @@ model GoogleReview {
 
   @@index([active, reviewedAt])
 }
+
+/// A checkout that reached the payment step without an order: one reminder
+/// email goes out a few hours later (see server/services/abandoned-carts.ts).
+model AbandonedCart {
+  id          String    @id @default(cuid())
+  /** Lower-case; one open cart per address. */
+  email       String    @unique
+  firstName   String?
+  /** [{ productId, variantId, quantity }] as in the bag. */
+  items       Json
+  locale      String    @default("el")
+  /** Opaque id for the "complete your order" and unsubscribe links. */
+  token       String    @unique @default(cuid())
+  remindedAt  DateTime?
+  recoveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([remindedAt, recoveredAt, updatedAt])
+}
+
+/// Addresses that asked not to get cart reminders.
+model CartReminderOptOut {
+  email     String   @id
+  createdAt DateTime @default(now())
+}

@@ -16,6 +16,7 @@ import { toAnalyticsItems, useCartStore } from "@/features/cart/store";
 import { trackItems } from "@/lib/analytics";
 import {
   placeOrderAction,
+  rememberCheckoutCartAction,
   validateCheckoutTotals,
 } from "@/features/checkout/actions";
 import { loginAction, registerAction } from "@/features/auth/actions";
@@ -412,7 +413,19 @@ export function CheckoutWizard({
     }
     setFieldErrors({});
     const ok = await refreshTotals();
-    if (ok) goTo("payment");
+    if (ok) {
+      // Fire and forget: one reminder email if they leave without ordering.
+      void rememberCheckoutCartAction({
+        email: form.email.trim(),
+        firstName: form.firstName.trim() || undefined,
+        items: items.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId ?? null,
+          quantity: i.quantity,
+        })),
+      });
+      goTo("payment");
+    }
   }
 
   async function placeOrder() {
@@ -993,7 +1006,11 @@ export function CheckoutWizard({
                           >
                             {fieldErrors.email}
                           </p>
-                        ) : null}
+                        ) : (
+                          <p className="mt-1.5 text-xs text-ink-muted">
+                            {dict.checkout.cartReminderNote}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <Label htmlFor="phone">{dict.checkout.phoneRequired}</Label>

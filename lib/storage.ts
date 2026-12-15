@@ -11,6 +11,8 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import type { StorageAdapter, StoredFile } from "@/lib/storage-types";
+import { optimizeProductImage } from "@/lib/image-optimize";
+import { CARD_IMAGE_SUFFIX } from "@/lib/image-url";
 
 export type { StorageAdapter, StoredFile } from "@/lib/storage-types";
 
@@ -204,6 +206,19 @@ class R2StorageAdapter implements StorageAdapter {
     };
   }
 
+  async put(key: string, file: Buffer, contentType: string): Promise<StoredFile> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: file,
+        ContentType: contentType,
+        CacheControl: "public, max-age=31536000, immutable",
+      })
+    );
+    return { url: `${this.publicUrl}/${key}`, key, contentType };
+  }
+
   async delete(key: string): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({
@@ -241,7 +256,37 @@ export const storage: StorageAdapter = {
   async delete(key) {
     await getStorage().delete?.(key);
   },
+  put(key, file, contentType) {
+    const adapter = getStorage();
+    if (!adapter.put) throw new Error("This storage cannot write exact keys.");
+    return adapter.put(key, file, contentType);
+  },
 };
+
+/**
+ * Store a product photo as `uploads/<uuid>.webp` (≤1600px) plus
+ * `uploads/<uuid>-card.webp` (640px) for product cards — see lib/image-url.
+ * Animated GIFs, or anything that can't be re-encoded, are stored as uploaded.
+ */
+export async function uploadProductImageFile(
+  file: Buffer,
+  filename: string,
+  contentType: string
+): Promise<StoredFile> {
+  const { mime } = prepareMediaUpload(file, contentType);
+  if (!mime.startsWith("image/")) throw new Error("File content is not a valid image.");
+
+  const optimized = await optimizeProductImage(file).catch((error) => {
+    console.error("[storage] image optimization failed, storing original", error);
+    return null;
+  });
+  if (!optimized || !storage.put) return storage.upload(file, filename, contentType);
+
+  const base = `uploads/${randomUUID()}`;
+  // Card first: once the main URL is saved anywhere, its card copy exists.
+  await storage.put(`${base}${CARD_IMAGE_SUFFIX}.webp`, optimized.card, "image/webp");
+  return storage.put(`${base}.webp`, optimized.main, "image/webp");
+}
 
 /** True when uploads go to Cloudflare R2 instead of local disk. */
 export function isR2Enabled(): boolean {

@@ -38,37 +38,35 @@ export function CookieBanner() {
   if (!visible) return null;
 
   return (
+    // A small card in the corner rather than a full-width bar, so it never
+    // hides the checkout or the add-to-bag button while the visitor decides.
     <div
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-oak/40 bg-bg/95 p-4 shadow-[0_-8px_30px_rgba(43,41,39,0.08)] backdrop-blur-sm sm:p-5"
+      className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl border border-oak/40 bg-bg/95 p-4 shadow-[0_12px_40px_-12px_rgba(43,41,39,0.28)] backdrop-blur-sm sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-[23rem] sm:p-5"
       role="dialog"
       aria-label={dict.cookies.title}
     >
-      <div className="container-page flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-2xl">
-          <p className="font-serif text-lg text-ink">{dict.cookies.title}</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-            {dict.cookies.body}{" "}
-            <Link href="/cookies" className="underline underline-offset-2">
-              {dict.cookies.learnMore}
-            </Link>
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => choose("rejected")}
-            className="inline-flex h-11 items-center border border-ink/20 px-5 text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink/40"
-          >
-            {dict.cookies.reject}
-          </button>
-          <button
-            type="button"
-            onClick={() => choose("accepted")}
-            className="inline-flex h-11 items-center bg-coral px-5 text-[11px] uppercase tracking-[0.12em] font-bold text-white transition-colors hover:bg-coral-dark"
-          >
-            {dict.cookies.accept}
-          </button>
-        </div>
+      <p className="font-serif text-base text-ink sm:text-lg">{dict.cookies.title}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+        {dict.cookies.body}{" "}
+        <Link href="/cookies" className="underline underline-offset-2">
+          {dict.cookies.learnMore}
+        </Link>
+      </p>
+      <div className="mt-3.5 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => choose("rejected")}
+          className="inline-flex h-10 items-center justify-center rounded-full border border-ink/20 px-4 text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink/40"
+        >
+          {dict.cookies.reject}
+        </button>
+        <button
+          type="button"
+          onClick={() => choose("accepted")}
+          className="inline-flex h-10 items-center justify-center rounded-full bg-coral px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-coral-dark"
+        >
+          {dict.cookies.accept}
+        </button>
       </div>
     </div>
   );

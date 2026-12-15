@@ -218,6 +218,8 @@ export type Dictionary = {
     selectedPayment: string;
     stepBag: string;
     stepDetails: string;
+    /** Under the checkout email field: we may send one cart reminder. */
+    cartReminderNote: string;
     stepPayment: string;
     stepOf: string;
     itemsCount: string;

@@ -15,6 +15,7 @@ import {
 } from "@/lib/payments";
 import { markOrderPaidByProviderId } from "@/server/services/checkout.service";
 import { sendOrderConfirmationEmail } from "@/emails/send";
+import { notifyStoreOfNewOrder } from "@/server/services/order-notifications";
 import { TrackPurchase } from "@/components/track-purchase";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -96,6 +97,7 @@ export default async function CheckoutSuccessPage({
                   howToUse: item.howToUse,
                 })),
               });
+              await notifyStoreOfNewOrder(order.id);
             }
             if (paid) {
               order = await prisma.order.findUnique({

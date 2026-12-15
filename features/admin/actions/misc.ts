@@ -17,6 +17,12 @@ import {
 } from "@/server/repositories/store-settings.repository";
 import { diffFields, euro, logActivity } from "@/lib/admin-activity";
 import { GA_MEASUREMENT_ID_PATTERN } from "@/lib/analytics";
+import {
+  getOrderNotificationEmails,
+  parseEmailList,
+  saveOrderNotificationEmails,
+  saveProductReviewsEnabled,
+} from "@/server/repositories/shop-options.repository";
 
 async function reviewLabel(id: string) {
   const r = await prisma.review.findUnique({
@@ -30,6 +36,22 @@ async function reviewLabel(id: string) {
   return r
     ? `${r.product.name} · ${r.rating}★ από ${r.user.name ?? r.user.email}`
     : null;
+}
+
+/** Show or hide every product review (stars, list, form) in the shop. */
+export async function setProductReviewsVisible(visible: boolean) {
+  const session = await requireAdmin();
+  await saveProductReviewsEnabled(visible);
+  await logActivity(session, {
+    action: "update",
+    entity: "review",
+    label: "Αξιολογήσεις προϊόντων",
+    summary: visible
+      ? "Εμφάνισε τις αξιολογήσεις προϊόντων στο shop"
+      : "Έκρυψε τις αξιολογήσεις προϊόντων από το shop",
+  });
+  updateTag(STOREFRONT_TAG);
+  revalidatePath("/admin/reviews");
 }
 
 export async function approveReview(id: string) {
@@ -375,6 +397,12 @@ export async function saveStoreCommerceSettings(
   if (business.email && !z.email().safeParse(business.email).success) {
     return { error: "Το email της επιχείρησης δεν είναι έγκυρο." };
   }
+  const orderEmails = parseEmailList(String(formData.get("orderNotificationEmails") ?? ""));
+  if (!orderEmails) {
+    return { error: "Ένα από τα email ειδοποιήσεων παραγγελιών δεν είναι έγκυρο." };
+  }
+  const previousOrderEmails = await getOrderNotificationEmails();
+  await saveOrderNotificationEmails(orderEmails);
 
   const current = await getStoreSettings();
 
@@ -407,13 +435,24 @@ export async function saveStoreCommerceSettings(
     taxOffice: s.business.taxOffice,
     gemi: s.business.gemi,
   });
+  const notifyChange =
+    previousOrderEmails.join(", ") !== orderEmails.join(", ")
+      ? [
+          {
+            field: "Email ειδοποιήσεων παραγγελιών",
+            from: previousOrderEmails.join(", ") || "—",
+            to: orderEmails.join(", ") || "—",
+          },
+        ]
+      : [];
   const money = new Set(["freeShippingThreshold", "standardShippingFee", "codFee", "boxnowFee"]);
   await logActivity(session, {
     action: "update",
     entity: "settings",
     label: "Ρυθμίσεις καταστήματος",
     summary: "Άλλαξε τις ρυθμίσεις καταστήματος",
-    changes: diffFields(
+    changes: [
+      ...diffFields(
       flat(current),
       flat({
         ...current,
@@ -442,6 +481,8 @@ export async function saveStoreCommerceSettings(
       },
       (key, value) => (money.has(key) ? euro(value) : String(value ?? "") || "—")
     ),
+      ...notifyChange,
+    ],
   });
 
   updateTag(STOREFRONT_TAG);

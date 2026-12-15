@@ -30,7 +30,7 @@ const el: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: "3. Γιατί τα επεξεργαζόμαστε",
-        body: "Επεξεργαζόμαστε δεδομένα για εκτέλεση παραγγελιών και σύμβασης, διαχείριση λογαριασμού, εξυπηρέτηση πελατών, συμμόρφωση με νομικές υποχρεώσεις (π.χ. φορολογία), πρόληψη απάτης και — μόνο με τη συγκατάθεσή σας — για προαιρετικά cookies ανάλυσης/marketing.",
+        body: "Επεξεργαζόμαστε δεδομένα για εκτέλεση παραγγελιών και σύμβασης, διαχείριση λογαριασμού, εξυπηρέτηση πελατών, συμμόρφωση με νομικές υποχρεώσεις (π.χ. φορολογία), πρόληψη απάτης και — μόνο με τη συγκατάθεσή σας — για προαιρετικά cookies ανάλυσης/marketing. Αν συμπληρώσετε τα στοιχεία σας στο checkout χωρίς να ολοκληρώσετε την παραγγελία, μπορεί να σας στείλουμε μία υπενθύμιση με email για τα προϊόντα του καλαθιού (έννομο συμφέρον)· κάθε τέτοιο email έχει σύνδεσμο για να μη λαμβάνετε άλλες.",
       },
       {
         heading: "4. Νομική βάση",
@@ -171,7 +171,7 @@ const en: Record<LegalSlug, LegalDoc> = {
       },
       {
         heading: "3. Why we process it",
-        body: "We process data to fulfil orders and contracts, manage accounts, provide support, meet legal obligations (e.g. tax), prevent fraud, and—only with your consent—for optional analytics/marketing cookies.",
+        body: "We process data to fulfil orders and contracts, manage accounts, provide support, meet legal obligations (e.g. tax), prevent fraud, and—only with your consent—for optional analytics/marketing cookies. If you enter your details at checkout but don't complete the order, we may send you one email reminder about your bag (legitimate interest); each such email has a link to stop them.",
       },
       {
         heading: "4. Legal bases",

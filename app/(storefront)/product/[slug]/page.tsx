@@ -27,6 +27,7 @@ import {
 } from "@/lib/seo";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
 import { getProductReviews } from "@/server/repositories/review.repository";
+import { getProductReviewsEnabled } from "@/server/repositories/shop-options.repository";
 import {
   ProductReviews,
   reviewCountLabel,
@@ -79,19 +80,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const [product, dict, locale, storeSettings] = await Promise.all([
+  const [product, dict, locale, storeSettings, reviewsEnabled] = await Promise.all([
     findProductBySlug(slug),
     getServerDictionary(),
     getLocale(),
     getStoreSettings(),
+    getProductReviewsEnabled(),
   ]);
   if (!product) notFound();
-  const { summary: reviewSummary, reviews } = await getProductReviews(product.id).catch(
-    () => ({
-      summary: { average: 0, count: 0, distribution: [0, 0, 0, 0, 0] as [number, number, number, number, number] },
-      reviews: [],
-    })
-  );
+  const noReviews = {
+    summary: { average: 0, count: 0, distribution: [0, 0, 0, 0, 0] as [number, number, number, number, number] },
+    reviews: [],
+  };
+  // Admin → Αξιολογήσεις can hide product reviews (stars, list, form and
+  // structured data) from the whole shop.
+  const { summary: reviewSummary, reviews } = reviewsEnabled
+    ? await getProductReviews(product.id).catch(() => noReviews)
+    : noReviews;
 
   // Greek is the primary text; English falls back to it when not translated.
   const text = (el: string | null, en: string | null) =>
@@ -328,6 +333,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </section>
 
+      {reviewsEnabled ? (
       <Suspense fallback={null}>
         <ProductReviews
           productId={product.id}
@@ -338,6 +344,7 @@ export default async function ProductPage({ params }: Props) {
           locale={locale}
         />
       </Suspense>
+      ) : null}
 
       {product.videoUrl ? (
         <ProductReel

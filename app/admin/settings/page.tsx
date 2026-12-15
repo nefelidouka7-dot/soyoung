@@ -6,10 +6,18 @@ import {
 } from "@/features/admin/components/admin-ui";
 import { StoreSettingsForm } from "@/features/admin/components/settings-form";
 import { getStoreSettings } from "@/server/repositories/store-settings.repository";
+import {
+  getOrderNotificationEmails,
+  getOrderNotificationRecipients,
+} from "@/server/repositories/shop-options.repository";
 
 export default async function AdminSettingsPage() {
   await requireAdmin(OWNER_ROLES);
-  const settings = await getStoreSettings();
+  const [settings, orderEmails, orderRecipients] = await Promise.all([
+    getStoreSettings(),
+    getOrderNotificationEmails(),
+    getOrderNotificationRecipients(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -56,7 +64,12 @@ export default async function AdminSettingsPage() {
         title="Κατάστημα"
         description={`${STORE_NAME} · νόμισμα ${settings.currency}`}
       >
-        <StoreSettingsForm settings={settings} key={JSON.stringify(settings)} />
+        <StoreSettingsForm
+          settings={settings}
+          orderNotificationEmails={orderEmails.join(", ")}
+          orderNotificationFallback={orderEmails.length ? "" : orderRecipients.join(", ")}
+          key={JSON.stringify(settings) + orderEmails.join(",")}
+        />
       </AdminPanel>
     </div>
   );

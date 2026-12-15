@@ -7,6 +7,7 @@ import { prisma } from "@/db/prisma";
 import { auth } from "@/lib/auth";
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
 import { getServerDictionary } from "@/lib/i18n/server";
+import { getProductReviewsEnabled } from "@/server/repositories/shop-options.repository";
 
 export type ReviewFormState = { ok?: boolean; error?: string };
 
@@ -30,6 +31,7 @@ export async function submitReview(
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return { error: dict.product.reviewSignInFirst };
+  if (!(await getProductReviewsEnabled())) return { error: dict.product.reviewFailed };
 
   const ip = clientIpFromHeaders(await headers());
   if (!rateLimit(`review:${userId}:${ip}`, 5, 10 * 60_000).ok) {

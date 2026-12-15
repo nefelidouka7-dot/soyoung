@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import Image, { type ImageProps } from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Heart, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice, cn } from "@/lib/utils";
+import { cardImageUrl } from "@/lib/image-url";
 import { useCartStore } from "@/features/cart/store";
 import { useWishlistStore } from "@/features/wishlist/store";
 import { useUIStore } from "@/lib/ui-store";
@@ -28,6 +29,25 @@ export type ProductCardData = {
   /** Variants must be picked on the product page, not added from the card. */
   hasVariants?: boolean;
 };
+
+/**
+ * Loads the 640px card copy of an optimized upload; falls back to the full
+ * image if that copy is missing (older uploads, other hosts).
+ */
+function CardImage({ src, ...props }: Omit<ImageProps, "src" | "onError"> & { src: string }) {
+  const small = cardImageUrl(src);
+  const [useFull, setUseFull] = useState(false);
+  return (
+    <Image
+      {...props}
+      alt={props.alt}
+      src={useFull ? src : small}
+      onError={() => {
+        if (small !== src) setUseFull(true);
+      }}
+    />
+  );
+}
 
 const cardButtonClass =
   "mt-2.5 flex h-10 w-full items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors sm:mt-3 sm:h-11 sm:text-[11px]";
@@ -89,7 +109,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             className="absolute inset-0 z-0"
             aria-label={product.name}
           >
-            <Image
+            <CardImage
               src={product.image}
               alt={product.name}
               fill
@@ -102,7 +122,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               sizes="(max-width:640px) 48vw, (max-width:1024px) 33vw, 25vw"
             />
             {product.hoverImage ? (
-              <Image
+              <CardImage
                 src={product.hoverImage}
                 alt=""
                 fill

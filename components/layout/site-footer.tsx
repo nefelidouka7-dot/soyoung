@@ -8,10 +8,24 @@ import { SiteLogo } from "@/components/layout/site-logo";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { navLabel } from "@/lib/i18n/nav";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
+import { useCommerceSettings } from "@/lib/commerce-settings";
 
 export function SiteFooter() {
-  const { dict } = useTranslation();
+  const { dict, locale } = useTranslation();
   const year = new Date().getFullYear();
+  const { business, pickup } = useCommerceSettings();
+  const isEl = locale === "el";
+  // Who runs the shop, on every page: Greek law asks for it and shoppers look
+  // for it before buying from a store they don't know. Empty fields are left out.
+  const identity = [
+    business.legalName,
+    business.vatNumber && `${isEl ? "ΑΦΜ" : "VAT"} ${business.vatNumber}`,
+    business.taxOffice && `${isEl ? "ΔΟΥ" : "Tax office"} ${business.taxOffice}`,
+    business.gemi && `${isEl ? "ΓΕΜΗ" : "G.E.MI."} ${business.gemi}`,
+    [pickup.line1, `${pickup.postalCode} ${pickup.city}`].filter(Boolean).join(", "),
+    pickup.phone,
+    business.email,
+  ].filter(Boolean);
 
   return (
     <footer className="mt-auto border-t border-oak/40 bg-bg-muted">
@@ -109,6 +123,12 @@ export function SiteFooter() {
             </p>
           </div>
         </div>
+
+        {identity.length > 0 ? (
+          <p className="mt-5 text-xs leading-relaxed text-ink-muted">
+            {identity.join(" · ")}
+          </p>
+        ) : null}
 
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] uppercase tracking-wider text-ink-muted">
           <span>{dict.footer.secureCheckout}</span>

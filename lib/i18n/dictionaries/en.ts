@@ -220,6 +220,7 @@ export const en: Dictionary = {
     selectedPayment: "Payment",
     stepBag: "Order",
     stepDetails: "Details & delivery",
+    cartReminderNote: "If you don't finish your order, we may send you one reminder.",
     stepPayment: "Payment",
     stepOf: "Step {current} of {total}",
     itemsCount: "{count} items",

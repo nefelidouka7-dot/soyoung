@@ -276,6 +276,8 @@ export const el: Dictionary = {
     selectedPayment: "Πληρωμή",
     stepBag: "Παραγγελία",
     stepDetails: "Στοιχεία & παράδοση",
+    cartReminderNote:
+      "Αν δεν ολοκληρώσεις την παραγγελία, μπορεί να σου στείλουμε μία υπενθύμιση.",
     stepPayment: "Πληρωμή",
     stepOf: "Βήμα {current} από {total}",
     itemsCount: "{count} τεμ.",

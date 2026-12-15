@@ -4,7 +4,9 @@ import {
   approveReview,
   hideReview,
   deleteReview,
+  setProductReviewsVisible,
 } from "@/features/admin/actions/misc";
+import { getProductReviewsEnabled } from "@/server/repositories/shop-options.repository";
 import {
   AdminEmpty,
   AdminPageHeader,
@@ -22,7 +24,8 @@ export default async function AdminReviewsPage({
   await requireAdmin();
   const { status } = await searchParams;
 
-  const reviews = await prisma.review.findMany({
+  const [reviews, reviewsVisible] = await Promise.all([
+    prisma.review.findMany({
     where: status
       ? { status: status as "PENDING" | "APPROVED" | "HIDDEN" }
       : undefined,
@@ -32,7 +35,9 @@ export default async function AdminReviewsPage({
     },
     orderBy: { createdAt: "desc" },
     take: 100,
-  });
+    }),
+    getProductReviewsEnabled(),
+  ]);
 
   return (
     <div>
@@ -40,6 +45,27 @@ export default async function AdminReviewsPage({
         title="Αξιολογήσεις"
         description="Έγκρινε τις αξιολογήσεις πελατών πριν εμφανιστούν στο shop."
       />
+
+      <section className="mb-6 flex flex-col gap-3 rounded-sm border border-oak/35 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">
+            Αξιολογήσεις στο shop:{" "}
+            <span className={reviewsVisible ? "text-sage-dark" : "text-coral"}>
+              {reviewsVisible ? "Εμφανίζονται" : "Κρυφές"}
+            </span>
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">
+            {reviewsVisible
+              ? "Οι πελάτες βλέπουν αστέρια και εγκεκριμένες αξιολογήσεις και μπορούν να γράψουν νέες."
+              : "Στις σελίδες προϊόντων δεν φαίνονται αστέρια, αξιολογήσεις ούτε η φόρμα για νέα αξιολόγηση."}
+          </p>
+        </div>
+        <form action={setProductReviewsVisible.bind(null, !reviewsVisible)} className="shrink-0">
+          <Button type="submit" size="sm" variant={reviewsVisible ? "secondary" : "primary"}>
+            {reviewsVisible ? "Απόκρυψη από το shop" : "Εμφάνιση στο shop"}
+          </Button>
+        </form>
+      </section>
 
       <form>
         <AdminToolbar>

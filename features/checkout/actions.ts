@@ -12,6 +12,12 @@ import {
 } from "@/server/services/checkout.service";
 import { assertCardPaymentsAvailable, createPaymentOrder } from "@/lib/payments";
 import { sendOrderConfirmationEmail } from "@/emails/send";
+import { notifyStoreOfNewOrder } from "@/server/services/order-notifications";
+import {
+  cartItemsSchema,
+  markCartRecovered,
+  rememberCart,
+} from "@/server/services/abandoned-carts";
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
 import {
   isOfflinePayment,
@@ -228,6 +234,9 @@ export async function placeOrderAction(raw: unknown) {
     });
     // Stock changed: product pages refresh in the background.
     revalidateTag(STOREFRONT_TAG, "max");
+    await markCartRecovered(data.email).catch((e) =>
+      console.error("[checkout] could not close abandoned cart", e)
+    );
 
     if (!useCard) {
       await sendOrderConfirmationEmail({
@@ -240,6 +249,7 @@ export async function placeOrderAction(raw: unknown) {
           howToUse: item.howToUse,
         })),
       });
+      await notifyStoreOfNewOrder(order.id);
 
       return {
         ok: true as const,
@@ -284,6 +294,7 @@ export async function placeOrderAction(raw: unknown) {
           howToUse: item.howToUse,
         })),
       });
+      await notifyStoreOfNewOrder(order.id);
 
       return {
         ok: true as const,
@@ -310,5 +321,27 @@ export async function placeOrderAction(raw: unknown) {
       ok: false as const,
       error: checkoutErrorMessage(e, "Checkout failed. Please try again."),
     };
+  }
+}
+
+const rememberSchema = z.object({
+  email: z.email().max(200),
+  firstName: z.string().max(80).optional(),
+  items: cartItemsSchema,
+});
+
+/**
+ * The shopper finished "Details & delivery" and moved on to payment: keep
+ * their bag, so one reminder can go out if they leave without ordering.
+ */
+export async function rememberCheckoutCartAction(raw: unknown) {
+  const parsed = rememberSchema.safeParse(raw);
+  if (!parsed.success) return;
+  const ip = clientIpFromHeaders(await headers());
+  if (!rateLimit(`cart-remember:${ip}`, 20, 60 * 60_000).ok) return;
+  try {
+    await rememberCart({ ...parsed.data, locale: await getLocale() });
+  } catch (e) {
+    console.error("[checkout] could not remember cart", e);
   }
 }

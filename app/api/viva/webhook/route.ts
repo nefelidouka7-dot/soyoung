@@ -6,6 +6,7 @@ import {
 } from "@/lib/payments";
 import { markOrderPaidByProviderId } from "@/server/services/checkout.service";
 import { sendOrderConfirmationEmail } from "@/emails/send";
+import { notifyStoreOfNewOrder } from "@/server/services/order-notifications";
 import { prisma } from "@/db/prisma";
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
 
@@ -114,6 +115,7 @@ export async function POST(req: Request) {
             howToUse: item.howToUse,
           })),
         });
+        await notifyStoreOfNewOrder(full.id);
       }
     }
   } catch (err) {

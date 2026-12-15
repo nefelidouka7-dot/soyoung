@@ -17,7 +17,7 @@ import {
 } from "@/lib/admin-activity";
 import { sanitizePublicHref } from "@/lib/safe-href";
 import { slugify } from "@/lib/utils";
-import { storage } from "@/lib/storage";
+import { storage, uploadProductImageFile } from "@/lib/storage";
 import {
   MAX_PRODUCT_IMAGE_BYTES,
   MAX_PRODUCT_VIDEO_BYTES,
@@ -169,7 +169,7 @@ export async function uploadProductImage(
 
   try {
     const buffer = Buffer.from(await entry.arrayBuffer());
-    const stored = await storage.upload(
+    const stored = await uploadProductImageFile(
       buffer,
       entry.name || "upload.jpg",
       entry.type || "image/jpeg"
@@ -275,7 +275,7 @@ async function collectImageUrls(formData: FormData): Promise<string[]> {
       throw new Error("Η εικόνα είναι πολύ μεγάλη (μέγ. 8MB).");
     }
     const buffer = Buffer.from(await entry.arrayBuffer());
-    const stored = await storage.upload(
+    const stored = await uploadProductImageFile(
       buffer,
       entry.name || "upload.jpg",
       entry.type || "image/jpeg"
