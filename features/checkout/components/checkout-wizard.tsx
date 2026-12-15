@@ -39,10 +39,12 @@ import { Button } from "@/components/ui/button";
 type AccountMode = "guest" | "login" | "register";
 
 /** Checkout steps. Phones start on "bag" (the order itself); from md up the
- * order stays in the sidebar, so the flow starts on "details". */
-type Step = "bag" | "details" | "delivery" | "payment";
-const FLOW: Step[] = ["bag", "details", "delivery", "payment"];
-const DESKTOP_FLOW: Step[] = ["details", "delivery", "payment"];
+ * order stays in the sidebar, so the flow starts on "details". "details"
+ * asks everything about the customer at once: contact, delivery method and,
+ * for courier delivery, the address. */
+type Step = "bag" | "details" | "payment";
+const FLOW: Step[] = ["bag", "details", "payment"];
+const DESKTOP_FLOW: Step[] = ["details", "payment"];
 
 const fieldClass =
   "mt-1.5 h-12 rounded-xl border-oak/50 bg-white/70 px-4 focus-visible:ring-coral/50";
@@ -397,26 +399,15 @@ export function CheckoutWizard({
     });
   }
 
-  function goToDelivery() {
-    setError(null);
-    const missing = missingContactFields();
-    if (missing.length > 0) {
-      showMissingFields(missing);
-      return;
-    }
-    setFieldErrors({});
-    goTo("delivery");
-  }
-
   async function goToPayment() {
     setError(null);
-    if (shippingMethod === "boxnow" && !boxnowLocker) {
-      setError(dict.checkout.boxnowPick);
-      return;
-    }
-    const missing = missingAddressFields();
+    const missing = [...missingContactFields(), ...missingAddressFields()];
     if (missing.length > 0) {
       showMissingFields(missing);
+      return;
+    }
+    if (shippingMethod === "boxnow" && !boxnowLocker) {
+      setError(dict.checkout.boxnowPick);
       return;
     }
     setFieldErrors({});
@@ -431,19 +422,17 @@ export function CheckoutWizard({
     const addressMissing = missingAddressFields();
     if (shippingMethod === "boxnow" && !boxnowLocker) {
       setPending(false);
-      goTo("delivery");
+      goTo("details");
       window.setTimeout(() => setError(dict.checkout.boxnowPick), 50);
       return;
     }
     const detailsError = validateDetails();
     if (detailsError) {
       setPending(false);
-      if (addressMissing.length > 0) {
-        goTo("delivery");
-        window.setTimeout(() => showMissingFields(addressMissing), 50);
-      } else if (contactMissing.length > 0) {
+      const missing = [...contactMissing, ...addressMissing];
+      if (missing.length > 0) {
         goTo("details");
-        window.setTimeout(() => showMissingFields(contactMissing), 50);
+        window.setTimeout(() => showMissingFields(missing), 50);
       }
       return;
     }
@@ -562,7 +551,6 @@ export function CheckoutWizard({
   const stepLabels: Record<Step, string> = {
     bag: dict.checkout.stepBag,
     details: dict.checkout.stepDetails,
-    delivery: dict.checkout.stepDelivery,
     payment: dict.checkout.stepPayment,
   };
   const mobileIndex = FLOW.indexOf(step);
@@ -585,7 +573,7 @@ export function CheckoutWizard({
             </span>
           </div>
           <div
-            className="mt-2.5 grid grid-cols-4 gap-1.5"
+            className="mt-2.5 grid grid-cols-3 gap-1.5"
             role="progressbar"
             aria-valuemin={1}
             aria-valuemax={FLOW.length}
@@ -717,7 +705,7 @@ export function CheckoutWizard({
                 </ul>
                 <div className="mt-5 border-t border-oak/40 pt-4">
                   <dl className="space-y-2 text-sm">
-                    {step === "delivery" || step === "payment" ? (
+                    {step === "payment" ? (
                       <div className="grid grid-cols-[1fr_auto] gap-3">
                         <dt className="text-ink-muted">
                           {dict.checkout.selectedDelivery}
@@ -1081,35 +1069,12 @@ export function CheckoutWizard({
                   </section>
                 ) : null}
                 </div>
-                {showAddressForm ? (
-                  <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end md:mt-0 md:border-t md:border-oak/30 md:pt-6">
-                    <button
-                      type="button"
-                      onClick={() => goTo("bag")}
-                      className="inline-flex h-11 items-center justify-center gap-2 self-center rounded-full px-4 text-[13px] text-ink-muted transition-colors hover:bg-oak-soft/60 hover:text-ink sm:mr-auto md:hidden"
-                    >
-                      <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-                      {dict.checkout.back}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={goToDelivery}
-                      className={`${ctaClass} sm:w-auto sm:min-w-[16rem]`}
-                    >
-                      {dict.checkout.continueDelivery}
-                      <ArrowRight
-                        className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5"
-                        strokeWidth={2}
-                      />
-                    </button>
-                  </div>
-                ) : null}
               </>
             ) : null}
-            {step === "delivery" ? (
+            {(step === "bag" || step === "details") && showAddressForm ? (
               <>
-                <div className="divide-y divide-oak/30">
-                <section className={`${panelClass} first:pt-0`}>
+                <div className="divide-y divide-oak/30 border-t border-oak/30">
+                <section className={panelClass}>
                   <h2 className={sectionTitleClass}>
                     {dict.checkout.shippingMethod}
                   </h2>
@@ -1358,8 +1323,8 @@ export function CheckoutWizard({
                 <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end md:mt-0 md:border-t md:border-oak/30 md:pt-6">
                   <button
                     type="button"
-                    onClick={() => goTo("details")}
-                    className="inline-flex h-11 items-center justify-center gap-2 self-center rounded-full px-4 text-[13px] text-ink-muted transition-colors hover:bg-oak-soft/60 hover:text-ink sm:mr-auto "
+                    onClick={() => goTo("bag")}
+                    className="inline-flex h-11 items-center justify-center gap-2 self-center rounded-full px-4 text-[13px] text-ink-muted transition-colors hover:bg-oak-soft/60 hover:text-ink sm:mr-auto md:hidden"
                   >
                     <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
                     {dict.checkout.back}
@@ -1410,7 +1375,7 @@ export function CheckoutWizard({
                         </div>
                         <button
                           type="button"
-                          onClick={() => goTo(row.key)}
+                          onClick={() => goTo("details")}
                           className="shrink-0 rounded-full px-3 py-1.5 text-[12px] text-ink-muted underline-offset-4 transition-colors hover:bg-oak-soft/60 hover:text-ink"
                         >
                           {dict.checkout.edit}
@@ -1461,7 +1426,7 @@ export function CheckoutWizard({
                 <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end md:mt-0 md:border-t md:border-oak/30 md:pt-6">
                   <button
                     type="button"
-                    onClick={() => goTo("delivery")}
+                    onClick={() => goTo("details")}
                     className="inline-flex h-11 items-center justify-center gap-2 self-center rounded-full px-4 text-[13px] text-ink-muted transition-colors hover:bg-oak-soft/60 hover:text-ink sm:mr-auto "
                   >
                     <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -1598,7 +1563,7 @@ export function CheckoutWizard({
             </div>
             <div className="mt-5 border-t border-oak/40 pt-4">
               <dl className="space-y-2 text-sm">
-                {step === "delivery" || step === "payment" ? (
+                {step === "payment" ? (
                   <div className="grid grid-cols-[1fr_auto] gap-3">
                     <dt className="text-ink-muted">
                       {dict.checkout.selectedDelivery}

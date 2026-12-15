@@ -218,11 +218,9 @@ export type Dictionary = {
     selectedPayment: string;
     stepBag: string;
     stepDetails: string;
-    stepDelivery: string;
     stepPayment: string;
     stepOf: string;
     itemsCount: string;
-    continueDelivery: string;
     continueToDetails: string;
     contact: string;
     edit: string;
