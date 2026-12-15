@@ -109,10 +109,11 @@ function buildOrderBy(
   }
 }
 
-const productCardInclude = {
+export const productCardInclude = {
   brand: true,
   images: { orderBy: { sortOrder: "asc" as const } },
   skinTypes: { include: { skinType: true } },
+  _count: { select: { variants: { where: { active: true } } } },
 } satisfies Prisma.ProductInclude;
 
 async function findProductsUncached(params: ProductListParams = {}) {
@@ -159,6 +160,7 @@ export function mapProductCard(
       p.createdAt > new Date(Date.now() - 1000 * 60 * 60 * 24 * 45),
     skinTypes: p.skinTypes.map((s) => s.skinType.nameEl),
     stock: p.stock,
+    hasVariants: p._count.variants > 0,
   };
 }
 

@@ -1,7 +1,10 @@
 "use server";
 
 import { prisma } from "@/db/prisma";
-import { mapProductCard } from "@/server/repositories/product.repository";
+import {
+  mapProductCard,
+  productCardInclude,
+} from "@/server/repositories/product.repository";
 
 const MAX_WISHLIST_IDS = 100;
 
@@ -13,11 +16,7 @@ export async function getWishlistProducts(ids: string[]) {
     .slice(0, MAX_WISHLIST_IDS);
   const products = await prisma.product.findMany({
     where: { id: { in: safeIds }, status: "ACTIVE" },
-    include: {
-      brand: true,
-      images: { orderBy: { sortOrder: "asc" } },
-      skinTypes: { include: { skinType: true } },
-    },
+    include: productCardInclude,
   });
   return products.map(mapProductCard);
 }

@@ -23,7 +23,14 @@ export type ProductCardData = {
   hoverImage?: string | null;
   isNew?: boolean;
   suitableFor?: string | null;
+  /** Units left; for a product with variants, its total across them. */
+  stock: number;
+  /** Variants must be picked on the product page, not added from the card. */
+  hasVariants?: boolean;
 };
+
+const cardButtonClass =
+  "mt-2.5 flex h-10 w-full items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors sm:mt-3 sm:h-11 sm:text-[11px]";
 
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { dict, t } = useTranslation();
@@ -36,6 +43,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const onSale =
     product.compareAtPrice != null && product.compareAtPrice > product.price;
   const showWishlisted = wishlistHydrated && wishlisted;
+  const soldOut = product.stock < 1;
 
   useEffect(() => {
     return () => {
@@ -46,7 +54,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   function quickAdd(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (justAdded) return;
+    if (justAdded || soldOut) return;
 
     addItem({
       productId: product.id,
@@ -56,7 +64,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       image: product.image,
       price: product.price,
       compareAtPrice: product.compareAtPrice,
-      maxStock: 99,
+      maxStock: product.stock,
     });
 
     setJustAdded(true);
@@ -173,12 +181,27 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             ) : null}
           </div>
 
+          {soldOut ? (
+            <span
+              aria-disabled="true"
+              className={cn(cardButtonClass, "cursor-not-allowed bg-ink/[0.06] text-ink-muted")}
+            >
+              {dict.product.outOfStockLabel}
+            </span>
+          ) : product.hasVariants ? (
+            <Link
+              href={`/product/${product.slug}`}
+              className={cn(cardButtonClass, "bg-ink text-white hover:bg-coral active:bg-coral-dark")}
+            >
+              <span>{dict.product.chooseOptions}</span>
+            </Link>
+          ) : (
           <button
             type="button"
             onClick={quickAdd}
             aria-label={justAdded ? dict.common.addedToBag : dict.common.add}
             className={cn(
-              "mt-2.5 flex h-10 w-full items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors sm:mt-3 sm:h-11 sm:text-[11px]",
+              cardButtonClass,
               justAdded
                 ? "bg-sage text-white"
                 : "bg-ink text-white hover:bg-coral active:bg-coral-dark"
@@ -196,6 +219,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               </>
             )}
           </button>
+          )}
         </div>
       </div>
     </article>

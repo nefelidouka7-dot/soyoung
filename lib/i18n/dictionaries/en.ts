@@ -382,6 +382,7 @@ export const en: Dictionary = {
     option: "Option",
     inStockCount: "{count} in stock",
     outOfStockLabel: "Out of stock",
+    chooseOptions: "Choose options",
     addToCart: "Add to cart",
     buyNow: "Buy now",
     description: "Description",

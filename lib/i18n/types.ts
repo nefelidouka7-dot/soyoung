@@ -373,6 +373,8 @@ export type Dictionary = {
     option: string;
     inStockCount: string;
     outOfStockLabel: string;
+    /** Product card button for a product with variants (opens the product). */
+    chooseOptions: string;
     addToCart: string;
     buyNow: string;
     description: string;

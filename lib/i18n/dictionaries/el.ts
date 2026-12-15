@@ -439,6 +439,7 @@ export const el: Dictionary = {
     option: "Επιλογή",
     inStockCount: "{count} διαθέσιμα",
     outOfStockLabel: "Εξαντλήθηκε",
+    chooseOptions: "Επίλεξε",
     addToCart: "Προσθήκη στο καλάθι",
     buyNow: "Άμεση αγορά",
     description: "Περιγραφή",
